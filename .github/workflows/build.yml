@@ -5,6 +5,9 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,7 +23,7 @@ jobs:
         else
           TAG=$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || echo "1.0")
         fi
-        MAJOR_MINOR=$(echo "$TAG" | grep -oE '^[0-9]+\.[0-9]+')
+        MAJOR_MINOR=$(echo "$TAG" | grep -oE '^[0-9]+\.[0-9]+' || echo "1.0")
         PATCH=$(echo "$TAG" | awk -F. '{print ($3 != "" ? $3 : "0")}')
         echo "version=${MAJOR_MINOR}" >> "$GITHUB_OUTPUT"
         echo "revision=${PATCH}" >> "$GITHUB_OUTPUT"
