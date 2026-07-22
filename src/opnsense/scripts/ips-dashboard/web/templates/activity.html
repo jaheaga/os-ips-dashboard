@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Activity &mdash; IPS Dashboard</title>
+<style>
+:root {
+    --navy: #373736; --navy-deep: #2b2b2a; --blue: #C03E14; --red: #F05050;
+    --bg: #F7F7F7; --card: #ffffff; --border: #E5E5E5;
+    --text: #373736; --text-muted: #777777; --text-dim: #999999;
+    --green: #5cb85c; --green-text: #449d44; --green-bg: rgba(92,184,92,0.08);
+    --amber: #F0AD4E; --amber-text: #ec971f; --amber-bg: rgba(240,173,78,0.08);
+    --red-text: #d9534f; --red-bg: rgba(240,80,80,0.06);
+    --font-body: 'Source Sans Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-display: 'Source Sans Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'SFMono-Regular', Consolas, monospace;
+    --radius: 3px; --radius-sm: 3px;
+    --shadow: 0 1px 3px rgba(55,55,54,0.06), 0 1px 2px rgba(55,55,54,0.04);
+    --shadow-md: 0 4px 12px rgba(55,55,54,0.08);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: var(--font-body); background: var(--bg); color: var(--text); font-size: 14px; min-height: 100vh; -webkit-font-smoothing: antialiased; }
+
+.header {
+    background: linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 100%);
+    padding: 0 28px; min-height: 64px; flex-wrap: wrap;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+}
+.header-left { display: flex; align-items: center; gap: 20px; }
+.header-logo svg { height: 36px; width: auto; }
+.header-divider { width: 1px; height: 32px; background: rgba(255,255,255,0.12); }
+.header-title { font-family: var(--font-body); font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.6); letter-spacing: 0.3px; }
+.page-nav { display: flex; gap: 0; padding: 0 28px; background: var(--card); border-bottom: 1px solid var(--border); }
+.page-nav-link { padding: 10px 20px; font-size: 12px; font-weight: 500; color: var(--text-muted); text-decoration: none; border-bottom: 2px solid transparent; transition: all 0.15s; font-family: var(--font-body); letter-spacing: 0.3px; }
+.page-nav-link:hover { color: var(--navy); }
+.page-nav-link.active { color: var(--red); border-bottom-color: var(--red); font-weight: 600; }
+
+.container { max-width: 1200px; margin: 0 auto; padding: 20px 28px 28px; }
+
+.search-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px 24px; box-shadow: var(--shadow); margin-bottom: 16px;
+}
+.search-row { display: flex; gap: 10px; margin-bottom: 12px; align-items: center; flex-wrap: wrap; }
+.search-row:last-child { margin-bottom: 0; }
+.search-input {
+    flex: 1; min-width: 200px; padding: 9px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    font-family: var(--font-body); font-size: 13px; color: var(--text); outline: none; transition: border-color 0.2s;
+}
+.search-input:focus { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(32,52,107,0.08); }
+.search-input::placeholder { color: var(--text-dim); }
+.filter-select {
+    padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    font-family: var(--font-body); font-size: 13px; color: var(--text); background: #fff; outline: none;
+    min-width: 130px; cursor: pointer;
+}
+.filter-select:focus { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(32,52,107,0.08); }
+.btn {
+    padding: 9px 20px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600;
+    cursor: pointer; border: 1px solid transparent; transition: all 0.15s; font-family: var(--font-body);
+}
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.btn-primary:hover { background: var(--navy); border-color: var(--navy); }
+.btn-sm { padding: 5px 14px; font-size: 12px; }
+.btn-ghost { background: var(--bg); border-color: var(--border); color: var(--text); }
+.btn-ghost:hover { background: #EEE; }
+.btn-export { background: #fff; border-color: var(--green); color: var(--green); }
+.btn-export:hover { background: var(--green); color: #fff; }
+.btn-ghost-green { background: #fff; border-color: var(--green); color: var(--green); }
+.btn-ghost-green:hover { background: var(--green); color: #fff; }
+.btn-ghost-green:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.results-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0; font-size: 13px; color: var(--text-muted);
+}
+.results-count { font-weight: 600; color: var(--navy); }
+
+table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+thead th {
+    font-size: 10px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;
+    letter-spacing: 0.6px; padding: 10px 12px; text-align: left; background: var(--bg);
+    border-bottom: 1px solid var(--border); cursor: default; white-space: nowrap; user-select: none;
+}
+tbody td { padding: 8px 12px; font-size: 13px; border-bottom: 1px solid rgba(226,229,234,0.6); }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: rgba(32,52,107,0.02); }
+.mono { font-family: var(--font-mono); font-size: 12px; }
+.ip-link { color: var(--blue); cursor: pointer; text-decoration: none; font-weight: 500; }
+.ip-link:hover { text-decoration: underline; }
+.action-blocked { color: var(--red-text); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+.action-allowed { color: var(--green-text); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+.action-drop { color: var(--amber-text); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+.ts-cell { color: var(--text-muted); font-size: 12px; white-space: nowrap; }
+.domain-cell { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sig-cell { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-muted); }
+.cat-cell { font-size: 11px; color: var(--text-dim); }
+.empty-state { text-align: center; color: var(--text-dim); padding: 48px 20px; }
+
+.pagination {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 16px 0; font-size: 13px;
+}
+.page-btn {
+    padding: 6px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: #fff; color: var(--text); cursor: pointer; font-size: 12px; font-weight: 500;
+    font-family: var(--font-body); transition: all 0.15s;
+}
+.page-btn:hover { background: var(--bg); border-color: #CCC; }
+.page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.page-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+.page-info { color: var(--text-muted); font-size: 12px; margin: 0 8px; }
+
+/* Device detail panel */
+.device-overlay {
+    display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0;
+    background: rgba(55,55,54,0.4); z-index: 200;
+}
+.device-overlay.open { display: block; }
+.device-panel {
+    position: fixed; top: 0; right: 0; bottom: 0; width: 420px; max-width: 90vw;
+    background: var(--card); box-shadow: -4px 0 24px rgba(55,55,54,0.15);
+    z-index: 201; display: flex; flex-direction: column;
+    transform: translateX(100%); transition: transform 0.25s ease;
+}
+.device-overlay.open .device-panel { transform: translateX(0); }
+.device-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 24px 24px 14px; border-bottom: 2px solid var(--red); flex-shrink: 0;
+}
+#deviceContent { flex: 1; overflow-y: auto; padding: 20px 24px 24px; }
+.device-ip { font-family: var(--font-display); font-size: 22px; font-weight: 900; color: var(--navy); }
+.device-close { background: none; border: none; font-size: 22px; cursor: pointer; color: var(--text-muted); padding: 4px; }
+.device-close:hover { color: var(--navy); }
+.device-stat { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(226,229,234,0.6); font-size: 13px; }
+.device-stat-label { color: var(--text-muted); }
+.device-stat-value { font-weight: 600; color: var(--navy); }
+.device-section { margin-top: 20px; }
+.device-section-title { font-size: 10px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
+.device-list-item { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; border-bottom: 1px solid rgba(226,229,234,0.4); }
+.device-list-item:last-child { border-bottom: none; }
+
+.footer { text-align: center; padding: 20px 28px; font-size: 11px; color: var(--text-dim); border-top: 1px solid var(--border); margin-top: 12px; }
+.footer a { color: var(--blue); text-decoration: none; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+</style>
+</head>
+<body>
+
+<div class="header">
+    <div class="header-left">
+        <div class="header-logo">
+            <svg viewBox="0 0 1500 455.14" height="36">
+                <defs><style>.hst0{fill:#fff}</style></defs>
+                <g><path class="hst0" d="M615.58,299.72l-33.21-77.5h-41.81v77.5h-43.16V83.61h82.93c52.69,0,81.72,24.56,81.72,69.16,0,27.7-11.56,47.08-35.35,59.27l-2.24,1.15,38.27,86.54h-47.13ZM540.55,185.05h39.46c22.66,0,36.19-12.07,36.19-32.29s-13.08-31.39-35.88-31.39h-39.76v63.67Z"/><path class="hst0" d="M744.85,303.61c-44.06,0-74.83-31.39-74.83-76.34s30.41-76.64,73.94-76.64,73.65,29.48,73.65,76.94v9.02l-109.01.6.41,3.01c2.87,21.08,14.89,31.33,36.75,31.33,17.58,0,30.39-6.34,34.79-17.06h37.1c-6.45,29.96-34.65,49.14-72.79,49.14ZM744.25,182.72c-19.52,0-30.84,9.22-34.62,28.18l-.63,3.18h68.14v-2.66c0-17.44-12.91-28.7-32.89-28.7Z"/><path class="hst0" d="M901.33,303.61c-41.47,0-68.26-29.5-68.26-75.14s27.97-77.83,71.25-77.83c17.37,0,34.57,7.05,42.78,17.53l4.76,6.07v-94.82h40.77v220.3h-38.38l-3.07-24.6-3.97,6.76c-7.75,13.2-25.76,21.73-45.88,21.73ZM912.4,186.61c-22.89,0-38.27,16.1-38.27,40.07s15.38,40.06,38.27,40.06,39.17-16.48,39.17-40.06-16.1-40.07-39.17-40.07Z"/><path class="hst0" d="M1039.52,375.72c-9.85,0-19.44-1.22-27.86-3.53v-33.93h22.77c16.83,0,24.26-5.51,30.62-22.69l3.06-8.13-59.11-152.02h43.57l34.4,101.29,38.18-101.29h42.04l-74.47,178.55c-12.05,29.27-27.95,41.75-53.2,41.75Z"/><path class="hst0" d="M1230.11,303.61c-36.32,0-60.18-17.9-61.6-45.85h38.56c1.75,10.69,10.66,16.76,24.84,16.76,21.31,0,23.61-10.86,23.61-15.53,0-7.24-5.24-12.04-15.56-14.27l-27.53-5.99c-27.99-6.09-38.9-17.77-38.9-41.68,0-28.2,23.51-46.41,59.88-46.41,32.62,0,54.87,18.07,56.23,45.25h-38.43c-1.09-10.45-8.65-17.06-19.88-17.06-11.8,0-19.72,6.48-19.72,16.12,0,10.39,10.4,13.98,18.22,15.77l27.87,5.99c25.16,5.52,35.91,16.92,35.91,38.09,0,29.65-24.91,48.81-63.47,48.81Z"/><path class="hst0" d="M1313.83,299.72v-144.29h40.77v144.29h-40.77ZM1333.91,126.76c-13.28,0-23.68-10.4-23.68-23.67s10.4-23.37,23.68-23.37,23.37,10.27,23.37,23.37-10.48,23.67-23.37,23.67Z"/><path class="hst0" d="M1436.53,303.61c-36.32,0-60.18-17.9-61.6-45.85h38.56c1.75,10.69,10.65,16.76,24.84,16.76,21.31,0,23.61-10.86,23.61-15.53,0-7.24-5.24-12.04-15.56-14.27l-27.53-5.99c-27.99-6.09-38.9-17.77-38.9-41.68,0-28.2,23.51-46.41,59.88-46.41,32.62,0,54.87,18.07,56.23,45.25h-38.43c-1.09-10.45-8.65-17.06-19.88-17.06-11.8,0-19.73,6.48-19.73,16.12,0,10.39,10.4,13.98,18.23,15.77l27.86,5.99c25.16,5.52,35.91,16.92,35.91,38.09,0,29.65-24.91,48.81-63.47,48.81Z"/></g>
+                <path class="hst0" d="M203.02,455.14c-6.64,0-13.11-1.31-19.22-3.91l-138.67-59.44C17.71,380.05,0,353.19,0,323.36v-146.05c0-41.06,33.41-74.47,74.47-74.47h152.18c39.03,0,72.49,29.47,76.18,67.08,2.06,20.99-4.62,41.24-18.8,57.03l-1.6,1.79,1.61,1.78c12.36,13.71,19.16,31.33,19.16,49.64v35.03c0,9.24-5.49,17.55-13.98,21.19-2.92,1.25-5.98,1.89-9.08,1.89-5.91,0-11.77-2.39-16.08-6.57-4.49-4.34-6.96-10.21-6.96-16.51v-35.03c0-15.64-12.73-28.37-28.37-28.37h-79.79v63.4c0,12.72-10.33,23.07-23.04,23.07-3.1,0-6.15-.63-9.08-1.89-8.5-3.64-13.98-11.95-13.98-21.19v-86.45c0-12.71,10.34-23.05,23.05-23.05h101.69c15.11,0,28.02-11.24,29.4-25.59.77-8.09-1.8-15.84-7.24-21.83-5.38-5.92-13.03-9.31-21-9.31H74.47c-15.65,0-28.37,12.73-28.37,28.37v146.04c0,11.36,6.75,21.61,17.19,26.1l139.73,59.89,139.73-59.88c10.45-4.49,17.19-14.73,17.19-26.1V74.47c0-15.65-12.73-28.37-28.37-28.37H24.12C11.72,46.1,1.17,36.93.1,25.23-.5,18.64,1.6,12.34,6.02,7.51,10.37,2.74,16.58,0,23.05,0h308.52c41.06,0,74.47,33.41,74.47,74.47v248.87c0,29.82-17.71,56.69-45.13,68.46l-138.68,59.44c-6.15,2.58-12.62,3.9-19.21,3.9Z"/>
+            </svg>
+        </div>
+        <div class="header-divider"></div>
+        <div class="header-title">Activity</div>
+    </div>
+</div>
+
+<div class="page-nav">
+    <a href="." class="page-nav-link">Dashboard</a>
+    <a href="activity" class="page-nav-link active">Activity</a>
+    <a href="reports" class="page-nav-link">Reports</a>
+    <a href="settings" class="page-nav-link">Settings</a>
+</div>
+
+<div class="container">
+
+<div id="toastBanner" style="display:none;border-radius:var(--radius);padding:10px 16px;margin-bottom:12px;font-size:13px"></div>
+
+<div class="search-card">
+    <div class="search-row">
+        <input class="search-input" type="text" id="searchQ" placeholder="Search domains... (e.g. facebook, tiktok, malware)" onkeydown="if(event.key==='Enter')doSearch()">
+        <input class="search-input" type="text" id="searchIp" placeholder="Filter by IP..." style="max-width:180px" onkeydown="if(event.key==='Enter')doSearch()">
+        <button class="btn btn-primary" onclick="doSearch()">Search</button>
+        <button class="btn btn-secondary" id="btnRefresh" onclick="doSearch(currentPage)" title="Refresh current results">&#x21bb; Refresh</button>
+    </div>
+    <div class="search-row">
+        <select class="filter-select" id="filterAction">
+            <option value="">All Actions</option>
+            <option value="blocked">Blocked</option>
+            <option value="allowed">Allowed</option>
+        </select>
+        <select class="filter-select" id="filterPeriod" onchange="updatePeriod()">
+            <option value="1h">Last 1 hour</option>
+            <option value="6h">Last 6 hours</option>
+            <option value="24h" selected>Last 24 hours</option>
+            <option value="7d">Last 7 days</option>
+            <option value="30d">Last 30 days</option>
+            <option value="custom">Custom range</option>
+        </select>
+        <input class="search-input" type="datetime-local" id="filterSince" style="display:none;max-width:200px">
+        <input class="search-input" type="datetime-local" id="filterUntil" style="display:none;max-width:200px">
+        <input class="search-input" type="text" id="filterSid" placeholder="SID" style="max-width:100px" onkeydown="if(event.key==='Enter')doSearch()">
+        <button class="btn btn-ghost" onclick="clearFilters()">Clear</button>
+        <button class="btn btn-export" onclick="exportCsv()">Export CSV</button>
+    </div>
+</div>
+
+<div class="results-bar">
+    <div><span class="results-count" id="resultCount">-</span> events found <span id="resultTime" style="color:var(--text-dim);font-size:12px"></span></div>
+    <div>
+        <select class="filter-select" id="perPage" onchange="doSearch()" style="min-width:80px;padding:5px 8px;font-size:12px">
+            <option value="25">25</option>
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+        </select>
+        <span style="font-size:12px;color:var(--text-dim);margin-left:4px">per page</span>
+    </div>
+</div>
+
+<table>
+    <thead>
+        <tr>
+            <th>Time</th>
+            <th>Source IP</th>
+            <th>Dest IP</th>
+            <th>Domain</th>
+            <th>Signature</th>
+            <th>SID</th>
+            <th>Category</th>
+            <th>Action</th>
+            <th><span class="sr-only">Actions</span></th>
+        </tr>
+    </thead>
+    <tbody id="resultsTable">
+        <tr><td colspan="9" class="empty-state">Enter a search or adjust filters to find events.</td></tr>
+    </tbody>
+</table>
+
+<div class="pagination" id="pagination"></div>
+
+</div>
+
+<div class="device-overlay" id="deviceOverlay" onclick="if(event.target===this)closeDevice()">
+    <div class="device-panel" id="devicePanel">
+        <div class="device-header">
+            <div class="device-ip" id="deviceIp">-</div>
+            <button class="device-close" onclick="closeDevice()" aria-label="Close">&times;</button>
+        </div>
+        <div id="deviceContent">Loading...</div>
+    </div>
+</div>
+
+<div class="footer">Suricata IPS &mdash; IPS Dashboard &mdash; OPNsense &copy; 2026</div>
+
+<script>
+function esc(s) { if (!s && s !== 0) return ''; let d = document.createElement('div'); d.textContent = String(s); return d.innerHTML; }
+
+function showToast(msg) {
+    let b = document.getElementById('toastBanner');
+    b.style.display = 'block'; b.style.background = 'var(--green-bg)'; b.style.border = '1px solid var(--green)'; b.style.color = 'var(--green-text)';
+    b.textContent = msg;
+    setTimeout(() => { b.style.display = 'none'; }, 4000);
+}
+function showError(msg) {
+    let b = document.getElementById('toastBanner');
+    b.style.display = 'block'; b.style.background = 'var(--red-bg)'; b.style.border = '1px solid var(--red)'; b.style.color = 'var(--red-text)';
+    b.textContent = 'Error: ' + msg;
+    setTimeout(() => { b.style.display = 'none'; }, 8000);
+}
+
+let currentPage = 1;
+
+function getSinceUntil() {
+    let period = document.getElementById('filterPeriod').value;
+    if (period === 'custom') {
+        return {
+            since: document.getElementById('filterSince').value ? document.getElementById('filterSince').value.replace('T',' ').slice(0,19) : '',
+            until: document.getElementById('filterUntil').value ? document.getElementById('filterUntil').value.replace('T',' ').slice(0,19) : ''
+        };
+    }
+    let now = new Date();
+    let since = new Date();
+    if (period === '1h') since.setHours(now.getHours() - 1);
+    else if (period === '6h') since.setHours(now.getHours() - 6);
+    else if (period === '24h') since.setHours(now.getHours() - 24);
+    else if (period === '7d') since.setDate(now.getDate() - 7);
+    else if (period === '30d') since.setDate(now.getDate() - 30);
+    let pad = n => String(n).padStart(2,'0');
+    let fmt = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+    return { since: fmt(since), until: '' };
+}
+
+function updatePeriod() {
+    let isCustom = document.getElementById('filterPeriod').value === 'custom';
+    document.getElementById('filterSince').style.display = isCustom ? '' : 'none';
+    document.getElementById('filterUntil').style.display = isCustom ? '' : 'none';
+}
+
+function buildParams(page) {
+    let p = new URLSearchParams();
+    let q = document.getElementById('searchQ').value.trim();
+    let ip = document.getElementById('searchIp').value.trim();
+    let action = document.getElementById('filterAction').value;
+    let sid = document.getElementById('filterSid').value.trim();
+    let perPage = document.getElementById('perPage').value;
+    let times = getSinceUntil();
+
+    if (q) p.set('q', q);
+    if (ip) p.set('ip', ip);
+    if (action) p.set('action', action);
+    if (sid) p.set('sid', sid);
+    if (times.since) p.set('since', times.since);
+    if (times.until) p.set('until', times.until);
+    p.set('page', page);
+    p.set('per_page', perPage);
+    return p;
+}
+
+function doSearch(page) {
+    if (!page) page = 1;
+    currentPage = page;
+    let t0 = performance.now();
+    let params = buildParams(page);
+
+    fetch('api/activity?' + params.toString())
+    .then(r => r.json())
+    .then(d => {
+        let elapsed = Math.round(performance.now() - t0);
+        document.getElementById('resultCount').textContent = (d.total || 0).toLocaleString();
+        document.getElementById('resultTime').textContent = '(' + elapsed + 'ms)';
+
+        let h = '';
+        (d.events || []).forEach(e => {
+            let actionCls = e.action === 'blocked' ? 'action-blocked' : e.event_type === 'drop' ? 'action-drop' : 'action-allowed';
+            let actionLabel = e.event_type === 'drop' ? 'drop' : e.action;
+            let allowBtn = e.domain ? '<button class="btn btn-sm btn-ghost-green" onclick="allowDomain(\'' + esc(e.domain) + '\')">Allow</button>' : '';
+            h += '<tr>'
+                + '<td class="ts-cell">' + esc(e.timestamp).replace('T',' ').slice(0,19) + '</td>'
+                + '<td class="mono"><a class="ip-link" onclick="showDevice(\'' + esc(e.src_ip) + '\')">' + esc(e.src_ip) + '</a></td>'
+                + '<td class="mono">' + esc(e.dest_ip) + '</td>'
+                + '<td class="mono domain-cell" title="' + esc(e.domain) + '">' + esc(e.domain) + '</td>'
+                + '<td class="sig-cell" title="' + esc(e.signature) + '">' + esc(e.signature) + '</td>'
+                + '<td class="mono">' + (e.sid || '') + '</td>'
+                + '<td class="cat-cell">' + esc(e.category) + '</td>'
+                + '<td><span class="' + actionCls + '">' + esc(actionLabel) + '</span></td>'
+                + '<td>' + allowBtn + '</td>'
+                + '</tr>';
+        });
+        document.getElementById('resultsTable').innerHTML = h || '<tr><td colspan="9" class="empty-state">No events match your search.</td></tr>';
+
+        renderPagination(d.page || 1, d.pages || 1, d.total || 0);
+    })
+    .catch(e => {
+        document.getElementById('resultsTable').innerHTML = '<tr><td colspan="9" class="empty-state" style="color:var(--red)">Error loading results: ' + esc(e.message) + '</td></tr>';
+    });
+}
+
+function renderPagination(page, pages, total) {
+    if (pages <= 1) { document.getElementById('pagination').innerHTML = ''; return; }
+    let h = '<button class="page-btn" onclick="doSearch(' + (page-1) + ')" ' + (page<=1?'disabled':'') + '>&laquo; Prev</button>';
+
+    let start = Math.max(1, page - 2);
+    let end = Math.min(pages, page + 2);
+    if (start > 1) h += '<button class="page-btn" onclick="doSearch(1)">1</button>';
+    if (start > 2) h += '<span class="page-info">...</span>';
+    for (let i = start; i <= end; i++) {
+        h += '<button class="page-btn' + (i===page?' active':'') + '" onclick="doSearch(' + i + ')">' + i + '</button>';
+    }
+    if (end < pages - 1) h += '<span class="page-info">...</span>';
+    if (end < pages) h += '<button class="page-btn" onclick="doSearch(' + pages + ')">' + pages + '</button>';
+
+    h += '<button class="page-btn" onclick="doSearch(' + (page+1) + ')" ' + (page>=pages?'disabled':'') + '>Next &raquo;</button>';
+    h += '<span class="page-info">Page ' + page + ' of ' + pages + '</span>';
+    document.getElementById('pagination').innerHTML = h;
+}
+
+function clearFilters() {
+    document.getElementById('searchQ').value = '';
+    document.getElementById('searchIp').value = '';
+    document.getElementById('filterAction').value = '';
+    document.getElementById('filterSid').value = '';
+    document.getElementById('filterPeriod').value = '24h';
+    document.getElementById('filterSince').value = '';
+    document.getElementById('filterUntil').value = '';
+    updatePeriod();
+    document.getElementById('resultsTable').innerHTML = '<tr><td colspan="9" class="empty-state">Enter a search or adjust filters to find events.</td></tr>';
+    document.getElementById('resultCount').textContent = '-';
+    document.getElementById('resultTime').textContent = '';
+    document.getElementById('pagination').innerHTML = '';
+}
+
+function exportCsv() {
+    let params = buildParams(1);
+    params.delete('page');
+    params.delete('per_page');
+    window.location.href = 'api/activity/export?' + params.toString();
+}
+
+function showDevice(ip) {
+    document.getElementById('deviceOverlay').classList.add('open');
+    document.getElementById('deviceIp').textContent = ip;
+    document.getElementById('deviceContent').innerHTML = '<div style="text-align:center;padding:32px;color:var(--text-muted)">Loading device details...</div>';
+
+    let times = getSinceUntil();
+    let params = new URLSearchParams();
+    params.set('ip', ip);
+    if (times.since) params.set('since', times.since);
+    if (times.until) params.set('until', times.until);
+
+    fetch('api/activity/device?' + params.toString())
+    .then(r => r.json())
+    .then(d => {
+        let h = '';
+        h += '<div class="device-stat"><span class="device-stat-label">Total Events</span><span class="device-stat-value">' + (d.total_events||0).toLocaleString() + '</span></div>';
+        h += '<div class="device-stat"><span class="device-stat-label">First Seen</span><span class="device-stat-value">' + esc(d.first_seen).replace('T',' ').slice(0,16) + '</span></div>';
+        h += '<div class="device-stat"><span class="device-stat-label">Last Seen</span><span class="device-stat-value">' + esc(d.last_seen).replace('T',' ').slice(0,16) + '</span></div>';
+
+        if (d.top_domains && d.top_domains.length) {
+            h += '<div class="device-section"><div class="device-section-title">Top Domains</div>';
+            d.top_domains.forEach(item => {
+                h += '<div class="device-list-item"><span class="mono" style="font-size:12px">' + esc(item.domain) + '</span><span style="font-weight:600">' + item.count + '</span></div>';
+            });
+            h += '</div>';
+        }
+
+        if (d.top_categories && d.top_categories.length) {
+            h += '<div class="device-section"><div class="device-section-title">Top Categories</div>';
+            d.top_categories.forEach(item => {
+                h += '<div class="device-list-item"><span>' + esc(item.category) + '</span><span style="font-weight:600">' + item.count + '</span></div>';
+            });
+            h += '</div>';
+        }
+
+        if (d.top_sids && d.top_sids.length) {
+            h += '<div class="device-section"><div class="device-section-title">Top Signatures</div>';
+            d.top_sids.forEach(item => {
+                h += '<div class="device-list-item"><span style="font-size:12px" title="' + esc(item.signature) + '">' + esc(item.signature).slice(0,40) + '</span><span style="font-weight:600">' + item.count + '</span></div>';
+            });
+            h += '</div>';
+        }
+
+        h += '<div style="margin-top:20px"><button class="btn btn-primary btn-sm" onclick="filterDevice(\'' + esc(d.ip) + '\')">Filter events by this IP</button></div>';
+
+        document.getElementById('deviceContent').innerHTML = h;
+    })
+    .catch(e => {
+        document.getElementById('deviceContent').innerHTML = '<div style="color:var(--red);padding:20px">Error loading device: ' + esc(e.message) + '</div>';
+    });
+}
+
+function closeDevice() { document.getElementById('deviceOverlay').classList.remove('open'); }
+
+function filterDevice(ip) {
+    closeDevice();
+    document.getElementById('searchIp').value = ip;
+    doSearch(1);
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDevice(); });
+
+function allowDomain(domain) {
+    if (!confirm('Allow ' + domain + '?')) return;
+    fetch('api/allowlist/add', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({domain: domain})})
+    .then(r => r.json())
+    .then(d => { showToast(d.msg || 'Domain allowed'); })
+    .catch(e => showError(e.message));
+}
+
+(function applyUrlParams() {
+    let p = new URLSearchParams(window.location.search);
+    if (p.has('action')) document.getElementById('filterAction').value = p.get('action');
+    if (p.has('q')) document.getElementById('searchQ').value = p.get('q');
+    if (p.has('ip')) document.getElementById('searchIp').value = p.get('ip');
+    if (p.has('sid')) document.getElementById('filterSid').value = p.get('sid');
+    if (p.has('period')) document.getElementById('filterPeriod').value = p.get('period');
+})();
+
+doSearch(1);
+
+let _autoRefreshId = setInterval(() => { doSearch(currentPage); }, 30000);
+</script>
+</body>
+</html>

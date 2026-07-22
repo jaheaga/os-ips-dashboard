@@ -1,0 +1,25 @@
+#!/bin/sh
+# Regenerate custom-categories.rules and ensure Suricata config files are correct.
+# Runs at boot to restore rules after OPNsense upgrades or IDS reconfigs.
+# Backgrounded to avoid blocking the boot hook chain.
+
+(
+    # Ensure threshold.config is in suricata.yaml (OPNsense regenerates this file)
+    grep -q "threshold-file" /usr/local/etc/suricata/suricata.yaml || \
+        sed -i '' '/reference-config-file/a\
+threshold-file: /usr/local/etc/suricata/threshold.config' /usr/local/etc/suricata/suricata.yaml
+
+    # Ensure custom-categories.rules is in installed_rules.yaml
+    grep -q "custom-categories.rules" /usr/local/etc/suricata/installed_rules.yaml 2>/dev/null || \
+        echo " - custom-categories.rules" >> /usr/local/etc/suricata/installed_rules.yaml
+
+    # Ensure unix-command socket config exists for instant dataset operations
+    mkdir -p /usr/local/etc/suricata/conf.d
+    if [ ! -f /usr/local/etc/suricata/conf.d/unix-command.yaml ]; then
+        printf '%%YAML 1.1\n---\nunix-command:\n  enabled: yes\n  filename: /var/run/suricata-command.socket\n' \
+            > /usr/local/etc/suricata/conf.d/unix-command.yaml
+    fi
+
+    # Regenerate rules from local datasets
+    /usr/local/bin/python3 /usr/local/opnsense/scripts/ips-dashboard/cli/categories.py --regenerate
+) >> /var/log/ipsdashboard.log 2>&1 &

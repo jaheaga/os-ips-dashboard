@@ -1,0 +1,16 @@
+{
+  "categories": {
+    "adult": {"url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nsfw-onlydomains.txt", "label": "Adult / NSFW", "memcap": "100mb"},
+    "badhost": {"url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/hoster-onlydomains.txt", "label": "Badware Hosters", "memcap": "20mb"},
+    "doh-vpn": {"url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/doh-vpn-proxy-bypass-onlydomains.txt", "label": "DoH / VPN / Proxy Bypass", "memcap": "20mb"},
+    "dyndns": {"url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/dyndns-onlydomains.txt", "label": "Dynamic DNS", "memcap": "20mb"},
+    "fraud": {"url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/fake-onlydomains.txt", "label": "Fraud / Scams / Fake", "memcap": "20mb"},
+    "gambling": {"url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/gambling-onlydomains.txt", "label": "Gambling", "memcap": "250mb"},
+    "piracy": {"url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/anti.piracy-onlydomains.txt", "label": "Piracy", "memcap": "30mb"},
+    "popupads": {"url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/popupads-onlydomains.txt", "label": "Pop-up Ads", "memcap": "60mb"},
+    "social": {"url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/social-onlydomains.txt", "label": "Social Networks", "memcap": "20mb"},
+    "threat": {"url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif.mini-onlydomains.txt", "label": "Threat Intelligence", "memcap": "200mb"},
+    "tiktok": {"url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.tiktok.extended-onlydomains.txt", "label": "TikTok (telemetry + app)", "memcap": "20mb"},
+    "urlshort": {"url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/urlshortener-onlydomains.txt", "label": "URL Shorteners", "memcap": "20mb"}
+  }
+}

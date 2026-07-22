@@ -1,0 +1,9 @@
+<menu>
+    <Services>
+        <IpsDashboard VisibleName="IPS Dashboard" cssClass="fa fa-shield fa-fw">
+            <Dashboard url="/ui/ipsdashboard"/>
+            <Reports url="/ui/ipsdashboard/reports"/>
+            <Settings url="/ui/ipsdashboard/settings"/>
+        </IpsDashboard>
+    </Services>
+</menu>

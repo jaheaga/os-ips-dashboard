@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suricata IPS &mdash; IPS Dashboard</title>
+<style>
+
+:root {
+    --navy: #373736;
+    --navy-deep: #2b2b2a;
+    --blue: #C03E14;
+    --red: #F05050;
+    --bg: #F7F7F7;
+    --card: #ffffff;
+    --border: #E5E5E5;
+    --text: #373736;
+    --text-muted: #777777;
+    --text-dim: #999999;
+    --green: #5cb85c;
+    --green-text: #449d44;
+    --green-bg: rgba(92, 184, 92, 0.08);
+    --amber: #F0AD4E;
+    --amber-text: #ec971f;
+    --amber-bg: rgba(240, 173, 78, 0.08);
+    --red-text: #d9534f;
+    --red-bg: rgba(240, 80, 80, 0.06);
+    --font-body: 'Source Sans Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-display: 'Source Sans Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'SFMono-Regular', Consolas, monospace;
+    --radius: 3px;
+    --radius-sm: 3px;
+    --shadow: 0 1px 3px rgba(55, 55, 54, 0.06), 0 1px 2px rgba(55, 55, 54, 0.04);
+    --shadow-md: 0 4px 12px rgba(55, 55, 54, 0.08);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: var(--font-body); background: var(--bg); color: var(--text); font-size: 14px; min-height: 100vh; -webkit-font-smoothing: antialiased; }
+
+/* ── Header ────────────────────── */
+.header {
+    background: linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 100%);
+    padding: 0 28px;
+    min-height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+.header-left { display: flex; align-items: center; gap: 20px; }
+.header-logo svg { height: 36px; width: auto; }
+.header-divider { width: 1px; height: 32px; background: rgba(255,255,255,0.12); }
+.header-title { font-family: var(--font-body); font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.6); letter-spacing: 0.3px; }
+.header-right { display: flex; align-items: center; gap: 16px; }
+.filter-input {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 6px;
+    color: #fff;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-family: var(--font-body);
+    width: 160px;
+    outline: none;
+    transition: all 0.2s;
+}
+.filter-input:focus { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.3); }
+.filter-input::placeholder { color: rgba(255,255,255,0.35); }
+.status-indicator { display: flex; align-items: center; gap: 6px; color: rgba(255,255,255,0.7); font-size: 12px; }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-dim); }
+.status-dot.running { background: var(--green); animation: pulse 2s infinite; }
+.status-dot.stopped { background: var(--red); }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+.header-time { color: rgba(255,255,255,0.4); font-size: 11px; font-weight: 500; }
+
+/* ── Cards ─────────────────────── */
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 24px 28px 16px; }
+@media (max-width: 900px) { .cards { grid-template-columns: repeat(2, 1fr); } }
+.card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: box-shadow 0.15s, border-color 0.15s;
+    text-decoration: none;
+    color: inherit;
+    display: block;
+}
+.card:hover { box-shadow: var(--shadow-md); border-color: #CCC; }
+.card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 4px;
+    height: 100%;
+}
+.card.blocked::after { background: var(--red); }
+.card.alerts::after { background: var(--amber); }
+.card.domains::after { background: var(--blue); }
+.card.rules::after { background: var(--green); }
+.card-value {
+    font-family: var(--font-display);
+    font-size: 34px;
+    font-weight: 900;
+    line-height: 1;
+    color: var(--navy);
+}
+.card-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-top: 6px;
+}
+/* ── Chart ─────────────────────── */
+.chart-section { padding: 0 28px 16px; }
+.chart-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 22px;
+    box-shadow: var(--shadow);
+}
+.section-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 14px;
+}
+.bar-chart { display: flex; align-items: flex-end; gap: 3px; height: 72px; padding-bottom: 20px; position: relative; overflow-x: auto; }
+.bar-chart::after { content: ''; position: absolute; bottom: 19px; left: 0; right: 0; height: 1px; background: var(--border); }
+.bar {
+    flex: 1;
+    border-radius: 3px 3px 0 0;
+    min-height: 2px;
+    position: relative;
+    cursor: default;
+    transition: opacity 0.15s;
+    z-index: 1;
+}
+.bar:hover { opacity: 0.85; }
+.bar-label { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font-size: 10px; color: var(--text-dim); }
+.bar-value { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 600; color: var(--navy); display: none; white-space: nowrap; }
+.bar:hover .bar-value { display: block; }
+
+/* ── Tabs ──────────────────────── */
+.nav {
+    display: flex;
+    gap: 0;
+    padding: 0 28px;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    border-top: 1px solid var(--border);
+}
+.nav-tab {
+    padding: 12px 20px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-muted);
+    cursor: pointer;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    font-family: var(--font-body);
+    transition: all 0.15s;
+}
+.nav-tab:hover { color: var(--navy); }
+.nav-tab:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.nav-tab.active { color: var(--red); border-bottom-color: var(--red); font-weight: 600; }
+
+/* ── Content ───────────────────── */
+.content { padding: 20px 28px 28px; }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* ── Tables ────────────────────── */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--shadow);
+}
+thead th {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    padding: 10px 14px;
+    text-align: left;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+}
+tbody td {
+    padding: 10px 14px;
+    font-size: 13px;
+    border-bottom: 1px solid rgba(226, 229, 234, 0.6);
+}
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: rgba(32, 52, 107, 0.02); }
+.mono { font-family: var(--font-mono); font-size: 12px; color: var(--navy); }
+.count-pill {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 12px;
+    background: var(--bg);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--navy);
+    min-width: 36px;
+    text-align: center;
+}
+.time-cell { color: var(--text-muted); font-size: 12px; }
+
+/* ── Buttons ───────────────────── */
+/* ── Button system ─────────────── */
+.btn {
+    padding: 8px 20px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.15s;
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--text);
+}
+.btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-sm { padding: 5px 14px; font-size: 11px; }
+.btn-lg { padding: 10px 28px; font-size: 13px; }
+.btn-full { width: 100%; }
+/* Filled variants */
+.btn-primary { background: var(--red); border-color: var(--red); color: #fff; }
+.btn-primary:hover { background: #c9302c; border-color: #c9302c; }
+.btn-secondary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.btn-secondary:hover { background: var(--navy); border-color: var(--navy); }
+.btn-success { background: var(--green); border-color: var(--green); color: #fff; }
+.btn-success:hover { background: #449d44; border-color: #449d44; }
+.btn-danger { background: var(--red); border-color: var(--red); color: #fff; }
+.btn-danger:hover { background: #c9302c; border-color: #c9302c; }
+/* Outline (ghost) variants */
+.btn-ghost-red { background: #fff; border-color: var(--red); color: var(--red); }
+.btn-ghost-red:hover { background: var(--red); color: #fff; }
+.btn-ghost-green { background: #fff; border-color: var(--green); color: var(--green); }
+.btn-ghost-green:hover { background: var(--green); color: #fff; }
+.btn-ghost-amber { background: #fff; border-color: var(--amber); color: var(--amber); }
+.btn-ghost-amber:hover { background: var(--amber); color: #fff; }
+.btn-ghost { background: var(--bg); border-color: var(--border); color: var(--blue); }
+.btn-ghost:hover { background: var(--blue); color: #fff; border-color: var(--blue); }
+/* Special: Apply button (gradient, disabled by default) */
+.btn-apply {
+    background: linear-gradient(135deg, var(--blue), var(--navy));
+    border: none;
+    color: #fff;
+    padding: 10px 28px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(32, 52, 107, 0.25);
+    transition: all 0.2s;
+    opacity: 0.4;
+    pointer-events: none;
+}
+.btn-apply.active { opacity: 1; pointer-events: auto; }
+.btn-apply.active:hover { box-shadow: 0 4px 16px rgba(32, 52, 107, 0.35); transform: translateY(-1px); }
+
+/* ── Categories ────────────────── */
+.cat-section-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin: 24px 0 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.cat-section-title::before { content: ''; width: 3px; height: 14px; border-radius: 2px; }
+.cat-section-title.blocklist::before { background: var(--blue); }
+.cat-section-title.appdetect::before { background: var(--amber); }
+.cat-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 6px;
+    box-shadow: var(--shadow);
+    transition: all 0.15s;
+}
+.cat-row:hover { border-color: #CCC; box-shadow: var(--shadow-md); }
+.cat-row.enabled { border-left: 4px solid var(--green); }
+.cat-row.disabled { border-left: 4px solid var(--border); }
+.cat-row.pending { border-left: 4px solid var(--amber); background: var(--amber-bg); }
+.cat-label { font-weight: 600; font-size: 14px; color: var(--navy); }
+.cat-meta { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+.cat-badge { font-size: 10px; padding: 2px 8px; border-radius: 4px; font-weight: 600; margin-left: 10px; }
+.cat-badge.on { background: var(--green-bg); color: var(--green-text); }
+.cat-badge.off { background: var(--bg); color: var(--text-dim); border: 1px solid var(--border); }
+
+/* ── Checkbox ──────────────────── */
+.cat-check { width: 18px; height: 18px; accent-color: var(--green); cursor: pointer; flex-shrink: 0; }
+
+/* ── Manual domain input ───────── */
+.manual-section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 22px;
+    margin-bottom: 20px;
+    box-shadow: var(--shadow);
+}
+.manual-section h3 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--navy);
+    margin-bottom: 12px;
+}
+.manual-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+    align-items: center;
+}
+.vlan-dropdown { padding:6px 12px; border:1px solid var(--border,#ddd); border-radius:4px; font-size:13px; font-family:inherit; background:#fff; min-width:260px; }
+.manual-input {
+    flex: 1;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--navy);
+    outline: none;
+    background: var(--bg);
+}
+.manual-input:focus { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(32,52,107,0.08); }
+.manual-input::placeholder { color: var(--text-dim); font-family: var(--font-body); }
+/* ── Reload notices ────────────── */
+.reload-notice { background: var(--amber-bg); color: var(--amber-text); border: 1px solid rgba(240,173,78,0.2); }
+
+/* ── Filter banner ─────────────── */
+.filter-active {
+    background: rgba(32, 52, 107, 0.04);
+    border: 1px solid rgba(32, 52, 107, 0.15);
+    border-radius: var(--radius);
+    padding: 8px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+}
+.filter-active .clear { color: var(--red); cursor: pointer; font-weight: 600; font-size: 12px; }
+.ip-link { color: var(--blue); cursor: pointer; text-decoration: none; font-weight: 500; }
+.ip-link:hover { text-decoration: underline; }
+
+/* ── Page Nav ─────────────────── */
+.page-nav {
+    display: flex;
+    gap: 0;
+    padding: 0 28px;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+}
+.page-nav-link {
+    padding: 10px 20px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+    font-family: var(--font-body);
+    letter-spacing: 0.3px;
+}
+.page-nav-link:hover { color: var(--navy); }
+.page-nav-link.active { color: var(--red); border-bottom-color: var(--red); font-weight: 600; }
+.page-nav-link:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+
+/* ── Footer ────────────────────── */
+.footer {
+    text-align: center;
+    padding: 20px 28px;
+    font-size: 11px;
+    color: var(--text-dim);
+    border-top: 1px solid var(--border);
+    margin-top: 12px;
+}
+.footer a { color: var(--blue); text-decoration: none; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+</style>
+</head>
+<body>
+
+<div class="header">
+    <div class="header-left">
+        <div class="header-logo">
+            <svg viewBox="0 0 1500 455.14" height="36">
+                <defs><style>.hst0{fill:#fff}</style></defs>
+                <g><path class="hst0" d="M615.58,299.72l-33.21-77.5h-41.81v77.5h-43.16V83.61h82.93c52.69,0,81.72,24.56,81.72,69.16,0,27.7-11.56,47.08-35.35,59.27l-2.24,1.15,38.27,86.54h-47.13ZM540.55,185.05h39.46c22.66,0,36.19-12.07,36.19-32.29s-13.08-31.39-35.88-31.39h-39.76v63.67Z"/><path class="hst0" d="M744.85,303.61c-44.06,0-74.83-31.39-74.83-76.34s30.41-76.64,73.94-76.64,73.65,29.48,73.65,76.94v9.02l-109.01.6.41,3.01c2.87,21.08,14.89,31.33,36.75,31.33,17.58,0,30.39-6.34,34.79-17.06h37.1c-6.45,29.96-34.65,49.14-72.79,49.14ZM744.25,182.72c-19.52,0-30.84,9.22-34.62,28.18l-.63,3.18h68.14v-2.66c0-17.44-12.91-28.7-32.89-28.7Z"/><path class="hst0" d="M901.33,303.61c-41.47,0-68.26-29.5-68.26-75.14s27.97-77.83,71.25-77.83c17.37,0,34.57,7.05,42.78,17.53l4.76,6.07v-94.82h40.77v220.3h-38.38l-3.07-24.6-3.97,6.76c-7.75,13.2-25.76,21.73-45.88,21.73ZM912.4,186.61c-22.89,0-38.27,16.1-38.27,40.07s15.38,40.06,38.27,40.06,39.17-16.48,39.17-40.06-16.1-40.07-39.17-40.07Z"/><path class="hst0" d="M1039.52,375.72c-9.85,0-19.44-1.22-27.86-3.53v-33.93h22.77c16.83,0,24.26-5.51,30.62-22.69l3.06-8.13-59.11-152.02h43.57l34.4,101.29,38.18-101.29h42.04l-74.47,178.55c-12.05,29.27-27.95,41.75-53.2,41.75Z"/><path class="hst0" d="M1230.11,303.61c-36.32,0-60.18-17.9-61.6-45.85h38.56c1.75,10.69,10.66,16.76,24.84,16.76,21.31,0,23.61-10.86,23.61-15.53,0-7.24-5.24-12.04-15.56-14.27l-27.53-5.99c-27.99-6.09-38.9-17.77-38.9-41.68,0-28.2,23.51-46.41,59.88-46.41,32.62,0,54.87,18.07,56.23,45.25h-38.43c-1.09-10.45-8.65-17.06-19.88-17.06-11.8,0-19.72,6.48-19.72,16.12,0,10.39,10.4,13.98,18.22,15.77l27.87,5.99c25.16,5.52,35.91,16.92,35.91,38.09,0,29.65-24.91,48.81-63.47,48.81Z"/><path class="hst0" d="M1313.83,299.72v-144.29h40.77v144.29h-40.77ZM1333.91,126.76c-13.28,0-23.68-10.4-23.68-23.67s10.4-23.37,23.68-23.37,23.37,10.27,23.37,23.37-10.48,23.67-23.37,23.67Z"/><path class="hst0" d="M1436.53,303.61c-36.32,0-60.18-17.9-61.6-45.85h38.56c1.75,10.69,10.65,16.76,24.84,16.76,21.31,0,23.61-10.86,23.61-15.53,0-7.24-5.24-12.04-15.56-14.27l-27.53-5.99c-27.99-6.09-38.9-17.77-38.9-41.68,0-28.2,23.51-46.41,59.88-46.41,32.62,0,54.87,18.07,56.23,45.25h-38.43c-1.09-10.45-8.65-17.06-19.88-17.06-11.8,0-19.73,6.48-19.73,16.12,0,10.39,10.4,13.98,18.23,15.77l27.86,5.99c25.16,5.52,35.91,16.92,35.91,38.09,0,29.65-24.91,48.81-63.47,48.81Z"/></g>
+                <path class="hst0" d="M203.02,455.14c-6.64,0-13.11-1.31-19.22-3.91l-138.67-59.44C17.71,380.05,0,353.19,0,323.36v-146.05c0-41.06,33.41-74.47,74.47-74.47h152.18c39.03,0,72.49,29.47,76.18,67.08,2.06,20.99-4.62,41.24-18.8,57.03l-1.6,1.79,1.61,1.78c12.36,13.71,19.16,31.33,19.16,49.64v35.03c0,9.24-5.49,17.55-13.98,21.19-2.92,1.25-5.98,1.89-9.08,1.89-5.91,0-11.77-2.39-16.08-6.57-4.49-4.34-6.96-10.21-6.96-16.51v-35.03c0-15.64-12.73-28.37-28.37-28.37h-79.79v63.4c0,12.72-10.33,23.07-23.04,23.07-3.1,0-6.15-.63-9.08-1.89-8.5-3.64-13.98-11.95-13.98-21.19v-86.45c0-12.71,10.34-23.05,23.05-23.05h101.69c15.11,0,28.02-11.24,29.4-25.59.77-8.09-1.8-15.84-7.24-21.83-5.38-5.92-13.03-9.31-21-9.31H74.47c-15.65,0-28.37,12.73-28.37,28.37v146.04c0,11.36,6.75,21.61,17.19,26.1l139.73,59.89,139.73-59.88c10.45-4.49,17.19-14.73,17.19-26.1V74.47c0-15.65-12.73-28.37-28.37-28.37H24.12C11.72,46.1,1.17,36.93.1,25.23-.5,18.64,1.6,12.34,6.02,7.51,10.37,2.74,16.58,0,23.05,0h308.52c41.06,0,74.47,33.41,74.47,74.47v248.87c0,29.82-17.71,56.69-45.13,68.46l-138.68,59.44c-6.15,2.58-12.62,3.9-19.21,3.9Z"/>
+            </svg>
+        </div>
+        <div class="header-divider"></div>
+        <div class="header-title">Suricata IPS Dashboard</div>
+    </div>
+    <div class="header-right">
+        <div class="status-indicator" id="ipsStatus"><span class="status-dot" id="ipsStatusDot"></span><span id="ipsStatusText">Checking...</span></div>
+        <div class="header-time" id="clock">--:--</div>
+    </div>
+</div>
+
+<div class="page-nav">
+    <a href="." class="page-nav-link active">Dashboard</a>
+    <a href="activity" class="page-nav-link">Activity</a>
+    <a href="reports" class="page-nav-link">Reports</a>
+    <a href="settings" class="page-nav-link">Settings</a>
+</div>
+
+<div id="filterBanner" class="filter-active" style="display:none;margin:12px 28px 0"><span id="filterText"></span><span class="clear" onclick="clearFilter()">Clear filter</span></div>
+
+<div class="cards">
+    <a href="activity?action=blocked" class="card blocked"><div class="card-value" id="nDrops">-</div><div class="card-label">Blocked</div></a>
+    <a href="activity" class="card alerts"><div class="card-value" id="nAlerts">-</div><div class="card-label">Alerts</div></a>
+    <a href="activity" class="card domains"><div class="card-value" id="nDomains">-</div><div class="card-label">Domains Matched</div></a>
+    <a href="activity" class="card rules"><div class="card-value" id="nSids">-</div><div class="card-label">Rules Triggered</div></a>
+</div>
+
+<div class="chart-section"><div class="chart-card">
+    <div class="section-title" id="timelineTitle">Activity by Hour</div>
+    <div class="bar-chart" id="hourlyChart"></div>
+</div></div>
+
+<div class="nav" role="tablist">
+    <button class="nav-tab active" role="tab" aria-selected="true" onclick="showTab(event,'categories')">Categories</button>
+    <button class="nav-tab" role="tab" aria-selected="false" onclick="showTab(event,'allowlist')">Allowlist</button>
+    <button class="nav-tab" role="tab" aria-selected="false" onclick="showTab(event,'blocklist')">Blocklist</button>
+    <button class="nav-tab" role="tab" aria-selected="false" onclick="showTab(event,'isolation')">Isolation<span id="isolationBadge" style="display:none;margin-left:6px;background:var(--red);color:#fff;font-size:10px;padding:1px 6px;border-radius:8px"></span></button>
+</div>
+
+<div class="content">
+
+<div id="tab-categories" class="tab-panel active">
+    <div style="margin-bottom:16px;display:flex;align-items:center;gap:12px">
+        <label style="font-size:13px;font-weight:600;color:var(--navy,#373736)">Network:</label>
+        <select id="vlanSelect" onchange="loadCategories()" class="vlan-dropdown">
+            <option value="all">Global</option>
+        </select>
+    </div>
+    <div id="vlanCatView" style="display:none;margin-bottom:16px">
+        <div id="vlanCatList"></div>
+        <div style="margin-top:16px;display:flex;align-items:center;gap:16px">
+            <button class="btn-apply" id="btnVlanApply" onclick="applyVlanChanges()">Apply VLAN Changes</button>
+            <span id="vlanApplyStatus" style="font-size:12px;color:var(--text-muted)"></span>
+        </div>
+    </div>
+    <div id="globalCatView">
+        <div class="cat-section-title blocklist">Domain Blocklists (TLS SNI inspection)</div>
+        <div id="catBlocklists"></div>
+        <div class="cat-section-title appdetect">App Detection (traffic fingerprint)</div>
+        <div id="catAppdetect"></div>
+        <div style="margin-top:20px;display:flex;align-items:center;gap:16px">
+            <button class="btn-apply" id="btnApply" onclick="applyChanges()">Apply Changes</button>
+            <span id="applyStatus" style="font-size:12px;color:var(--text-muted)"></span>
+        </div>
+    </div>
+</div>
+
+<div id="tab-allowlist" class="tab-panel">
+    <div style="margin-bottom:16px;display:flex;align-items:center;gap:12px">
+        <label style="font-size:13px;font-weight:600;color:var(--navy,#373736)">Network:</label>
+        <select id="allowVlanSelect" onchange="loadAllowlist()" class="vlan-dropdown">
+            <option value="global">Global</option>
+        </select>
+    </div>
+    <div id="whitelistModeBox" style="display:none;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:14px 18px;margin-bottom:16px">
+        <div style="display:flex;align-items:center;gap:12px">
+            <label style="font-size:13px;font-weight:600;color:var(--navy)">Whitelist-only mode:</label>
+            <input type="checkbox" class="cat-check" id="whitelistModeToggle" onchange="toggleWhitelistMode()">
+            <span id="whitelistModeLabel" style="font-size:12px;color:var(--text-muted)">OFF — only category blocking applies</span>
+        </div>
+        <p style="font-size:11px;color:var(--text-muted);margin:8px 0 0">When ON: blocks ALL domains except those in the list below. When OFF: only global category blocking applies, and the list below acts as a simple allowlist for false positives.</p>
+    </div>
+    <div class="manual-section">
+        <h3 id="allowTitle">Allowed Domains (false positives)</h3>
+        <p id="allowDesc" style="font-size:12px;color:var(--text-muted);margin-bottom:14px">Domains added here bypass all category blocking.</p>
+        <div class="manual-row">
+            <input class="manual-input" type="text" placeholder="e.g. login.microsoftonline.com" id="allowInput" onkeydown="if(event.key==='Enter')addDomain('allow')">
+            <button class="btn btn-success" onclick="addDomain('allow')">+ Allow</button>
+        </div>
+    </div>
+    <div id="allowReloadNotice" class="reload-notice" style="display:none;border-radius:6px;padding:10px 16px;margin:12px 0;font-size:12px">
+        Suricata is reloading rules (~2 min for large datasets). Blocking will update shortly.
+    </div>
+    <p id="allowCount" style="font-size:12px;color:var(--text-muted);margin:8px 0 0"></p>
+    <table style="margin-top:8px"><thead><tr><th>Domain</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody id="allowTable"></tbody></table>
+</div>
+
+<div id="tab-blocklist" class="tab-panel">
+    <div style="margin-bottom:16px;display:flex;align-items:center;gap:12px">
+        <label style="font-size:13px;font-weight:600;color:var(--navy,#373736)">Network:</label>
+        <select id="blockVlanSelect" onchange="loadBlocklist()" class="vlan-dropdown">
+            <option value="global">Global</option>
+        </select>
+    </div>
+    <div class="manual-section">
+        <h3 id="blockTitle">Custom Blocked Domains</h3>
+        <p id="blockDesc" style="font-size:12px;color:var(--text-muted);margin-bottom:14px">Manually block specific domains beyond category lists.</p>
+        <div class="manual-row">
+            <input class="manual-input" type="text" placeholder="e.g. malicious-site.com" id="blockInput" onkeydown="if(event.key==='Enter')addDomain('block')">
+            <button class="btn btn-danger" onclick="addDomain('block')">+ Block</button>
+        </div>
+    </div>
+    <div id="blockReloadNotice" class="reload-notice" style="display:none;border-radius:6px;padding:10px 16px;margin:12px 0;font-size:12px">
+        Suricata is reloading rules (~2 min). Blocking will update shortly.
+    </div>
+    <p id="blockCount" style="font-size:12px;color:var(--text-muted);margin:8px 0 0"></p>
+    <table style="margin-top:8px"><thead><tr><th>Domain</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody id="blockTable"></tbody></table>
+</div>
+
+<div id="tab-isolation" class="tab-panel">
+    <div class="manual-section">
+        <h3>Currently Isolated Devices</h3>
+        <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px">Devices automatically blocked by the IPS due to critical security alerts. Release to restore network access.</p>
+    </div>
+    <table style="margin-top:8px"><thead><tr><th>IP Address</th><th>Reason</th><th>SID</th><th>Isolated Since</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody id="isolatedTable"></tbody></table>
+
+    <div style="margin-top:24px">
+        <h3>Isolation History</h3>
+        <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px">Recent isolation and release events.</p>
+    </div>
+    <table style="margin-top:8px"><thead><tr><th>IP</th><th>Action</th><th>Reason</th><th>Time</th></tr></thead>
+    <tbody id="isolationHistory"></tbody></table>
+</div>
+
+</div>
+
+<div class="footer">Suricata IPS Dashboard &mdash; IPS Dashboard &mdash; OPNsense &copy; 2026</div>
+
+<script>
+function esc(s) { if (!s) return ''; let d = document.createElement('div'); d.textContent = String(s); return d.innerHTML; }
+function showTab(e, name) {
+    document.querySelectorAll('.tab-panel').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.nav-tab').forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected','false'); });
+    document.getElementById('tab-'+name).classList.add('active');
+    e.currentTarget.classList.add('active'); e.currentTarget.setAttribute('aria-selected','true');
+    if (name === 'categories') loadCategories();
+    if (name === 'allowlist') loadAllowlist();
+    if (name === 'isolation') loadIsolation();
+    if (name === 'blocklist') loadBlocklist();
+}
+
+function showToast(msg) {
+    let fb = document.getElementById('filterBanner');
+    fb.style.display = 'flex'; fb.style.background = 'var(--green-bg)'; fb.style.borderColor = 'var(--green)';
+    document.getElementById('filterText').textContent = msg;
+    setTimeout(() => { if (!currentFilter) fb.style.display = 'none'; fb.style.background = ''; fb.style.borderColor = ''; }, 4000);
+}
+function showError(msg) {
+    let fb = document.getElementById('filterBanner');
+    fb.style.display = 'flex'; fb.style.background = 'var(--red-bg)'; fb.style.borderColor = 'var(--red)';
+    document.getElementById('filterText').textContent = 'Error: ' + msg;
+    setTimeout(() => { if (!currentFilter) fb.style.display = 'none'; fb.style.background = ''; fb.style.borderColor = ''; }, 8000);
+}
+
+let currentFilter = '';
+
+function suppressSid(sid) {
+    if (!confirm('Suppress SID '+sid+'?')) return;
+    fetch('api/suppress', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({sid:sid})})
+    .then(r=>r.json()).then(d=>{ showToast(d.msg || 'Done'); refresh(); }).catch(e => showError('Error: ' + e.message));
+}
+
+function manualRefresh() {
+    let btn = document.getElementById('refreshBtn'); if (!btn) return;
+    btn.textContent = '⟳ Loading...';
+    btn.style.background = 'rgba(92,184,92,0.3)';
+    btn.disabled = true;
+    refresh();
+    // Reload active tab
+    let activeTab = document.querySelector('.nav-tab.active');
+    if (activeTab) {
+        let name = activeTab.textContent.trim().toLowerCase().replace(/ \/ /g,'').replace(/ /g,'');
+        if (name.includes('categories')) loadCategories();
+        else if (name.includes('allowlist')) loadAllowlist();
+        else if (name.includes('blocklist')) loadBlocklist();
+        else if (name.includes('isolation')) loadIsolation();
+    }
+    refresh().finally(() => { btn.textContent = '↻ Refresh'; btn.style.background = 'rgba(255,255,255,0.1)'; btn.disabled = false; });
+}
+
+function refresh() {
+    let fb = document.getElementById('filterBanner');
+    if (currentFilter) {
+        fb.style.display = 'flex';
+        document.getElementById('filterText').textContent = 'Filtering by ' + currentFilter;
+    } else {
+        fb.style.display = 'none';
+    }
+    let period = 'today';
+    let url = 'api/summary?period=' + period + '&_t=' + Date.now();
+    if (currentFilter) url += '&ip=' + encodeURIComponent(currentFilter);
+    return fetch(url).then(r=>r.json()).then(d => {
+        document.getElementById('nDrops').textContent = d.total_drops.toLocaleString();
+        document.getElementById('nAlerts').textContent = d.total_alerts.toLocaleString();
+        document.getElementById('nDomains').textContent = d.unique_domains.toLocaleString();
+        document.getElementById('nSids').textContent = d.unique_sids.toLocaleString();
+
+        // Timeline chart (adapts to period: minutes, hours, or days)
+        let tl = d.timeline || {};
+        let tlType = d.timeline_type || 'hours';
+        document.getElementById('timelineTitle').textContent = 'Activity by ' + (tlType === 'minutes' ? 'Minute' : tlType === 'hours' ? 'Hour' : 'Day');
+        let keys = [];
+        if (tlType === 'minutes') {
+            for (let m = 0; m < 60; m++) keys.push(m.toString().padStart(2, '0'));
+        } else if (tlType === 'hours') {
+            for (let h = 0; h < 24; h++) keys.push(h.toString().padStart(2, '0'));
+        } else {
+            keys = Object.keys(tl).sort();
+        }
+        let maxH = Math.max(1, ...Object.values(tl));
+        let ch = '';
+        for (let i = 0; i < keys.length; i++) {
+            let key = keys[i];
+            let val = tl[key] || 0;
+            let pct = (val / maxH * 100);
+            let ratio = val/maxH;
+            let r = Math.round(32 + ratio*(237-32)), g = Math.round(52 + ratio*(64-52)), b = Math.round(107 + ratio*(54-107));
+            let label = tlType === 'days' ? key.slice(5) : key;
+            ch += '<div class="bar" style="height:'+pct+'%;background:rgb('+r+','+g+','+b+');'+(tlType==='days'?'min-width:30px;':'')+'"><span class="bar-label">'+label+'</span><span class="bar-value">'+(val||'')+'</span></div>';
+        }
+        document.getElementById('hourlyChart').innerHTML = ch;
+    }).catch(e => showError('Could not load dashboard data'));
+}
+
+// Categories
+let originalStates = {};
+let vlanOriginalStates = {};
+function loadCategories() {
+    let vlanSelect = document.getElementById('vlanSelect');
+    let selectedVlan = vlanSelect ? vlanSelect.value : 'all';
+
+    if (selectedVlan !== 'all') {
+        document.getElementById('globalCatView').style.display = 'none';
+        document.getElementById('vlanCatView').style.display = 'block';
+        loadVlanCategories(selectedVlan);
+        return;
+    }
+    document.getElementById('globalCatView').style.display = 'block';
+    document.getElementById('vlanCatView').style.display = 'none';
+
+    fetch('api/categories').then(r=>r.json()).then(cats => {
+        if (cats.error) { document.getElementById('catBlocklists').innerHTML = '<div class="empty-state">Error loading categories</div>'; return; }
+        let blocklists = cats.filter(c => c.type === 'blocklist');
+        let appdetect = cats.filter(c => c.type === 'appdetect');
+        let h = '';
+        blocklists.forEach(c => {
+            originalStates[c.category] = c.enabled;
+            let cls = c.enabled ? 'enabled' : 'disabled';
+            let badge = c.enabled ? '<span class="cat-badge on">Blocking</span>' : '<span class="cat-badge off">Off</span>';
+            let meta = c.domains ? c.domains.toLocaleString() + ' domains' : 'Not downloaded';
+            if (c.updated && c.updated !== 'never') meta += ' &bull; Updated ' + c.updated;
+            h += '<div class="cat-row '+cls+'"><input type="checkbox" class="cat-check" '+(c.enabled?'checked':'')+' data-cat="'+c.category+'" onchange="catChanged()"><div style="flex:1;margin-left:12px"><div class="cat-label">'+c.label+' '+badge+'</div><div class="cat-meta">'+meta+'</div></div></div>';
+        });
+        document.getElementById('catBlocklists').innerHTML = h || '<div class="empty-state">No blocklist categories available</div>';
+        h = '';
+        appdetect.forEach(c => {
+            originalStates[c.category] = c.enabled;
+            let cls = c.enabled ? 'enabled' : 'disabled';
+            let badge = c.enabled ? '<span class="cat-badge on">Blocking</span>' : '<span class="cat-badge off">Off</span>';
+            let meta = c.domains + ' rules';
+            if (c.active_rules) meta += ' (' + c.active_rules + ' active)';
+            h += '<div class="cat-row '+cls+'"><input type="checkbox" class="cat-check" '+(c.enabled?'checked':'')+' data-cat="'+c.category+'" onchange="catChanged()"><div style="flex:1;margin-left:12px"><div class="cat-label">'+c.label+' '+badge+'</div><div class="cat-meta">'+meta+'</div></div></div>';
+        });
+        document.getElementById('catAppdetect').innerHTML = h || '<div class="empty-state">No app detection rules available</div>';
+    });
+}
+function catChanged() {
+    let changes = [...document.querySelectorAll('.cat-check')].filter(c => c.dataset.cat && c.checked !== originalStates[c.dataset.cat]);
+    let btn = document.getElementById('btnApply');
+    let status = document.getElementById('applyStatus');
+    if (changes.length > 0) {
+        btn.classList.add('active'); btn.disabled = false;
+        btn.textContent = 'Apply ' + changes.length + ' Change' + (changes.length > 1 ? 's' : '');
+        changes.forEach(c => { c.closest('.cat-row').classList.add('pending'); c.closest('.cat-row').classList.remove('enabled','disabled'); });
+    } else {
+        btn.classList.remove('active'); btn.disabled = true;
+        btn.textContent = 'Apply Changes';
+    }
+    status.textContent = '';
+}
+async function applyChanges() {
+    let btn = document.getElementById('btnApply');
+    let status = document.getElementById('applyStatus');
+    btn.textContent = 'Applying...'; btn.classList.remove('active');
+    status.textContent = 'Reloading Suricata rules (~60s)...'; status.style.color = 'var(--amber)';
+    let changes = [...document.querySelectorAll('.cat-check')].filter(c => c.dataset.cat && c.checked !== originalStates[c.dataset.cat]);
+    try {
+        for (let c of changes) {
+            let r = await fetch('api/categories/toggle', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({category:c.dataset.cat, enabled:c.checked})});
+            if (!r.ok) throw new Error('Server returned ' + r.status);
+        }
+        status.textContent = 'Applied! Reloading...'; status.style.color = 'var(--green)';
+        setTimeout(() => { loadCategories(); status.textContent = ''; }, 2000);
+    } catch(e) {
+        status.textContent = 'Error applying changes: ' + e.message; status.style.color = 'var(--red)';
+        btn.textContent = 'Apply Changes'; btn.classList.add('active');
+    }
+}
+
+// VLAN-specific category management
+function loadVlanCategories(subnet) {
+    vlanOriginalStates = {};
+    fetch('api/networks/status').then(r=>r.json()).then(d => {
+        let target = null;
+        for (let v of d.vlans || []) { if (v.subnet === subnet) target = v; }
+        if (!target) {
+            for (let s of d.special_ips || []) { if (s.ip === subnet) target = s; }
+        }
+        if (!target) { document.getElementById('vlanCatList').innerHTML = '<p>VLAN not found</p>'; return; }
+
+        let h = '<div class="cat-section-title blocklist">' + target.name + '</div>';
+        target.categories.forEach(c => {
+            vlanOriginalStates[c.category] = c.blocked;
+            let cls = c.blocked ? 'enabled' : 'disabled';
+            let badge = c.blocked ? '<span class="cat-badge on">Blocking</span>' : '<span class="cat-badge off">Allowed</span>';
+            h += '<div class="cat-row '+cls+'"><input type="checkbox" class="vlan-cat-check" '+(c.blocked?'checked':'')+' data-cat="'+c.category+'" data-subnet="'+subnet+'" onchange="vlanCatChanged()"><div style="flex:1;margin-left:12px"><div class="cat-label">'+c.label+' '+badge+'</div></div></div>';
+        });
+        document.getElementById('vlanCatList').innerHTML = h;
+    });
+}
+function vlanCatChanged() {
+    let changes = [...document.querySelectorAll('.vlan-cat-check')].filter(c => c.checked !== vlanOriginalStates[c.dataset.cat]);
+    let btn = document.getElementById('btnVlanApply');
+    let status = document.getElementById('vlanApplyStatus');
+    if (changes.length > 0) {
+        btn.classList.add('active');
+        btn.textContent = 'Apply ' + changes.length + ' VLAN Change' + (changes.length > 1 ? 's' : '');
+    } else {
+        btn.classList.remove('active');
+        btn.textContent = 'Apply VLAN Changes';
+    }
+    status.textContent = '';
+}
+async function applyVlanChanges() {
+    let btn = document.getElementById('btnVlanApply');
+    let status = document.getElementById('vlanApplyStatus');
+    btn.textContent = 'Applying...'; btn.classList.remove('active');
+    status.textContent = 'Updating VLAN rules...'; status.style.color = 'var(--amber)';
+    let changes = [...document.querySelectorAll('.vlan-cat-check')].filter(c => c.checked !== vlanOriginalStates[c.dataset.cat]);
+    let payload = changes.map(c => ({subnet: c.dataset.subnet, category: c.dataset.cat, blocked: c.checked}));
+    let result = await fetch('api/networks/apply', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({changes:payload})}).then(r=>r.json());
+    status.textContent = result.msg || 'Applied'; status.style.color = 'var(--green)';
+    setTimeout(() => { loadCategories(); status.textContent = ''; }, 3000);
+}
+
+// VLAN Policies (whitelist-only mode)
+let vlanPolicies = {};
+function loadVlanPolicies() {
+    fetch('api/vlan-policies').then(r=>r.json()).then(d => { vlanPolicies = d.policies || {}; updateWhitelistModeUI(); });
+}
+function updateWhitelistModeUI() {
+    let vlan = getAllowVlan();
+    let box = document.getElementById('whitelistModeBox');
+    let toggle = document.getElementById('whitelistModeToggle');
+    let label = document.getElementById('whitelistModeLabel');
+    if (vlan === 'global') {
+        box.style.display = 'none';
+        return;
+    }
+    box.style.display = 'block';
+    let isOn = vlanPolicies[vlan] && vlanPolicies[vlan].whitelist_only;
+    toggle.checked = isOn;
+    label.textContent = isOn ? 'ON — blocks ALL domains except those listed below' : 'OFF — only category blocking applies';
+    label.style.color = isOn ? 'var(--green)' : 'var(--text-muted)';
+}
+function toggleWhitelistMode() {
+    let vlan = getAllowVlan();
+    let isOn = document.getElementById('whitelistModeToggle').checked;
+    let sel = document.getElementById('allowVlanSelect');
+    let label = sel.options[sel.selectedIndex].textContent.split(' (')[0];
+    fetch('api/vlan-policy/set', {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({vlan: vlan, whitelist_only: isOn, label: label})
+    }).then(r=>r.json()).then(d => {
+        if (isOn) vlanPolicies[vlan] = {whitelist_only: true, label: label};
+        else delete vlanPolicies[vlan];
+        updateWhitelistModeUI();
+        document.getElementById('allowReloadNotice').style.display = 'block';
+        setTimeout(()=>{document.getElementById('allowReloadNotice').style.display='none';}, 10000);
+    });
+}
+loadVlanPolicies();
+
+// Allowlist / Blocklist — VLAN-aware
+function getAllowVlan() { return document.getElementById('allowVlanSelect').value; }
+
+function loadAllowlist() {
+    let vlan = getAllowVlan();
+    let title = document.getElementById('allowTitle');
+    let desc = document.getElementById('allowDesc');
+    let url, isVlan = vlan !== 'global';
+    updateWhitelistModeUI();
+    if (isVlan) {
+        url = 'api/vlan-allowlist?vlan=' + vlan;
+        title.textContent = 'VLAN ' + vlan + ' — Whitelist (only these domains allowed)';
+        desc.textContent = 'All domains not in this list are BLOCKED for this VLAN. Subdomains (www., m., app., etc.) are added automatically.';
+    } else {
+        url = 'api/allowlist';
+        title.textContent = 'Allowed Domains (false positives)';
+        desc.textContent = 'Domains added here bypass all category blocking.';
+    }
+    fetch(url).then(r=>r.json()).then(d => {
+        let domains = d.domains||[];
+        let h = '';
+        domains.forEach(domain => {
+            h += '<tr><td class="mono">'+domain+'</td><td><button class="btn btn-sm btn-ghost-red" onclick="removeFromList(\'allow\',\''+domain+'\')">Remove</button></td></tr>';
+        });
+        document.getElementById('allowTable').innerHTML = h || '<tr><td colspan="2" style="text-align:center;color:var(--text-dim);padding:24px">No domains in list</td></tr>';
+        document.getElementById('allowCount').textContent = domains.length + ' domains' + (isVlan ? ' (expanded with subdomains on save)' : '');
+    });
+}
+function getBlockVlan() { return document.getElementById('blockVlanSelect').value; }
+
+function loadBlocklist() {
+    let vlan = getBlockVlan();
+    let isVlan = vlan !== 'global';
+    let url = isVlan ? 'api/vlan-blocklist?vlan=' + vlan : 'api/blocklist';
+    document.getElementById('blockTitle').textContent = isVlan ? 'VLAN ' + vlan + ' — Custom Blocked Domains' : 'Custom Blocked Domains';
+    document.getElementById('blockDesc').textContent = isVlan ? 'Domains blocked specifically for this network, in addition to category lists.' : 'Manually block specific domains beyond category lists.';
+    fetch(url).then(r=>r.json()).then(d => {
+        let domains = d.domains||[];
+        let h = '';
+        domains.forEach(domain => {
+            h += '<tr><td class="mono">'+domain+'</td><td><button class="btn btn-sm btn-ghost-green" onclick="removeFromList(\'block\',\''+domain+'\')">Remove</button></td></tr>';
+        });
+        document.getElementById('blockTable').innerHTML = h || '<tr><td colspan="2" style="text-align:center;color:var(--text-dim);padding:24px">No custom blocked domains</td></tr>';
+        document.getElementById('blockCount').textContent = domains.length + ' domains';
+    });
+}
+function addDomain(type) {
+    let input = document.getElementById(type==='allow'?'allowInput':'blockInput');
+    let domain = input.value.trim().toLowerCase();
+    if (!domain) return;
+    let vlan = type === 'allow' ? getAllowVlan() : getBlockVlan();
+    let isVlan = vlan !== 'global';
+    let url = isVlan ? 'api/vlan-' + type + 'list/add' : 'api/' + type + 'list/add';
+    let body = isVlan ? JSON.stringify({vlan: vlan, domain: domain}) : JSON.stringify({domain: domain});
+    let notice = document.getElementById(type === 'allow' ? 'allowReloadNotice' : 'blockReloadNotice');
+    if (isVlan && notice) notice.style.display = 'block';
+    fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: body})
+    .then(r=>r.json()).then(d => {
+        input.value='';
+        if(type==='allow') loadAllowlist(); else loadBlocklist();
+        if (isVlan && notice) setTimeout(()=>{notice.style.display='none';}, 10000);
+    });
+}
+function removeFromList(type, domain) {
+    let vlan = type === 'allow' ? getAllowVlan() : getBlockVlan();
+    let isVlan = vlan !== 'global';
+    let url = isVlan ? 'api/vlan-' + type + 'list/remove' : 'api/' + type + 'list/remove';
+    let body = isVlan ? JSON.stringify({vlan: vlan, domain: domain}) : JSON.stringify({domain: domain});
+    let notice = document.getElementById(type === 'allow' ? 'allowReloadNotice' : 'blockReloadNotice');
+    if (isVlan && notice) notice.style.display = 'block';
+    fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: body})
+    .then(r=>r.json()).then(d => {
+        if(type==='allow') loadAllowlist(); else loadBlocklist();
+        if (isVlan && notice) setTimeout(()=>{notice.style.display='none';}, 10000);
+    });
+}
+// Isolation
+function loadIsolation() {
+    fetch('api/isolation/status').then(r=>r.json()).then(d => {
+        let h = '';
+        (d.isolated||[]).forEach(item => {
+            h += '<tr><td class="mono">'+esc(item.ip)+'</td><td>'+esc(item.reason)+'</td><td>'+esc(item.sid)+'</td><td>'+esc(item.timestamp)+'</td>';
+            h += '<td><button class="btn btn-sm btn-ghost-green" onclick="releaseIp(\''+esc(item.ip)+'\')">Release</button></td></tr>';
+        });
+        document.getElementById('isolatedTable').innerHTML = h || '<tr><td colspan="5" style="text-align:center;color:var(--green);padding:24px">No devices currently isolated</td></tr>';
+        let hh = '';
+        (d.history||[]).slice(-20).reverse().forEach(item => {
+            let color = item.action === 'isolated' ? 'var(--red)' : 'var(--green)';
+            hh += '<tr><td class="mono">'+esc(item.ip)+'</td><td style="color:'+color+';font-weight:600">'+esc(item.action)+'</td><td>'+esc(item.reason)+'</td><td>'+esc(item.timestamp)+'</td></tr>';
+        });
+        document.getElementById('isolationHistory').innerHTML = hh || '<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:24px">No isolation history</td></tr>';
+    });
+}
+function releaseIp(ip) {
+    if (!confirm('Release '+ip+' from isolation? This will restore network access.')) return;
+    fetch('api/isolation/release', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ip:ip})})
+    .then(r=>r.json()).then(d => { showToast(d.msg || 'Released'); loadIsolation(); }).catch(e => showError('Error: ' + e.message));
+}
+
+// Clock
+function updateClock() { document.getElementById('clock').textContent = new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); }
+updateClock(); setInterval(updateClock, 60000);
+
+// Populate ALL VLAN dropdowns from OPNsense config (single API call, uniform format)
+fetch('api/networks/status').then(r=>r.json()).then(d => {
+    let selectors = {
+        cat: document.getElementById('vlanSelect'),
+        allow: document.getElementById('allowVlanSelect'),
+        block: document.getElementById('blockVlanSelect')
+    };
+    (d.networks||d.vlans||[]).forEach(v => {
+        let label = v.name + ' (' + v.subnet + ')';
+        // Categories: uses subnet as value
+        let o1 = document.createElement('option');
+        o1.value = v.subnet; o1.textContent = label;
+        selectors.cat.appendChild(o1);
+        // Allowlist: uses vlan_id, shows checkmark if allowlist exists
+        let o2 = document.createElement('option');
+        o2.value = v.vlan_id || ''; o2.textContent = label + (v.has_allowlist ? ' ✅' : '');
+        selectors.allow.appendChild(o2);
+        // Blocklist: uses vlan_id
+        let o3 = document.createElement('option');
+        o3.value = v.vlan_id || ''; o3.textContent = label;
+        selectors.block.appendChild(o3);
+    });
+});
+
+refresh();
+loadCategories();
+setInterval(refresh, 60000);
+
+function updateIpsStatus() {
+    fetch('api/settings/ids-status').then(r=>r.json()).then(d => {
+        let dot = document.getElementById('ipsStatusDot');
+        let txt = document.getElementById('ipsStatusText');
+        if (d.running) { dot.className = 'status-dot running'; txt.textContent = 'IPS Active'; }
+        else if (d.configured) { dot.className = 'status-dot stopped'; txt.textContent = 'IPS Stopped'; }
+        else { dot.className = 'status-dot'; txt.textContent = 'Not configured'; }
+    }).catch(() => {});
+}
+updateIpsStatus();
+setInterval(updateIpsStatus, 30000);
+
+function updateIsolationBadge() {
+    fetch('api/isolation/status').then(r=>r.json()).then(d => {
+        let badge = document.getElementById('isolationBadge');
+        let count = (d.isolated||[]).length;
+        if (count > 0) { badge.textContent = count; badge.style.display = 'inline'; }
+        else { badge.style.display = 'none'; }
+    }).catch(() => {});
+}
+updateIsolationBadge();
+setInterval(updateIsolationBadge, 60000);
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+IPS Dashboard adds domain-level blocking to OPNsense Suricata IPS.
+Features: Hagezi category blocklists (~5M domains), per-network policies
+(VLANs + VPNs), whitelist-only mode, auto-isolation of compromised hosts,
+integrated dashboard with real-time monitoring, email reports, and
+per-network allowlists/blocklists.
+
+WWW: https://github.com/jaheaga/os-ips-dashboard

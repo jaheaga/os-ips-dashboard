@@ -1,0 +1,73 @@
+name: Build Plugin Package
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    name: Build os-ips-dashboard on FreeBSD 14.3
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set version from tag
+      id: version
+      run: |
+        if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          TAG="${GITHUB_REF#refs/tags/v}"
+        else
+          TAG=$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || echo "1.0")
+        fi
+        MAJOR_MINOR=$(echo "$TAG" | grep -oE '^[0-9]+\.[0-9]+')
+        PATCH=$(echo "$TAG" | awk -F. '{print ($3 != "" ? $3 : "0")}')
+        echo "version=${MAJOR_MINOR}" >> "$GITHUB_OUTPUT"
+        echo "revision=${PATCH}" >> "$GITHUB_OUTPUT"
+        echo "Building version ${MAJOR_MINOR} revision ${PATCH}"
+
+    - name: Patch Makefile version
+      env:
+        VER: ${{ steps.version.outputs.version }}
+        REV: ${{ steps.version.outputs.revision }}
+      run: |
+        awk -v ver="$VER" -v rev="$REV" '
+          /^PLUGIN_VERSION=/ { printf "PLUGIN_VERSION=\t\t%s\n", ver; next }
+          /^PLUGIN_REVISION=/ { printf "PLUGIN_REVISION=\t%s\n", rev; next }
+          { print }
+        ' Makefile > Makefile.tmp && mv Makefile.tmp Makefile
+        echo "=== Patched Makefile ==="
+        cat Makefile
+
+    - name: Build on FreeBSD
+      uses: vmactions/freebsd-vm@v1
+      with:
+        release: "14.3"
+        usesh: true
+        prepare: |
+          pkg install -y git
+        run: |
+          set -e
+          cd /usr && git clone --depth 1 https://github.com/opnsense/plugins.git
+          mkdir -p plugins/security/ips-dashboard
+          cp -r "$GITHUB_WORKSPACE"/* "$GITHUB_WORKSPACE"/.* plugins/security/ips-dashboard/ 2>/dev/null || true
+          cd plugins
+          git add -f security/ips-dashboard/
+          cd security/ips-dashboard
+          make package
+          cp work/pkg/*.pkg "$GITHUB_WORKSPACE/"
+          echo "=== Package built ==="
+          ls -lh "$GITHUB_WORKSPACE/"*.pkg
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: os-ips-dashboard-package
+        path: '*.pkg'
+
+    - name: Create Release
+      if: startsWith(github.ref, 'refs/tags/v')
+      uses: softprops/action-gh-release@v2
+      with:
+        files: '*.pkg'
+        draft: false

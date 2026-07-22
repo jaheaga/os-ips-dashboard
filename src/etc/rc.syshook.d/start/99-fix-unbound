@@ -1,0 +1,8 @@
+#!/bin/sh
+# OPNsense regenerates unbound.conf with a broken python module on every boot.
+# This hook fixes the config and restarts Unbound since it already failed to start.
+if grep -q 'python iterator' /var/unbound/unbound.conf 2>/dev/null; then
+    sed -i '' 's/module-config: "python iterator"/module-config: "iterator"/' /var/unbound/unbound.conf
+    sed -i '' '/^python:/,/python-script/d' /var/unbound/unbound.conf
+    /usr/local/sbin/unbound -c /var/unbound/unbound.conf
+fi

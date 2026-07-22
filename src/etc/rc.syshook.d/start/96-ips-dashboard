@@ -1,0 +1,2 @@
+#!/bin/sh
+/usr/local/opnsense/scripts/ips-dashboard/start.sh >> /var/log/ipsdashboard.log 2>&1

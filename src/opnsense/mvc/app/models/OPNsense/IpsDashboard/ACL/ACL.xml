@@ -1,0 +1,9 @@
+<acl>
+    <page-services-ipsdashboard>
+        <name>Services: IPS Dashboard</name>
+        <description>Allow access to the IPS Dashboard and Reports</description>
+        <patterns>
+            <pattern>ui/ipsdashboard/*</pattern>
+        </patterns>
+    </page-services-ipsdashboard>
+</acl>

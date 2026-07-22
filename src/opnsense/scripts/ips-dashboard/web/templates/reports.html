@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IPS Dashboard — Reports</title>
+<style>
+:root {
+    --navy: #373736; --navy-deep: #2b2b2a; --blue: #C03E14; --red: #F05050;
+    --bg: #F7F7F7; --card: #ffffff; --border: #E5E5E5;
+    --text: #373736; --text-muted: #777777; --text-dim: #999999;
+    --green: #5cb85c; --green-text: #449d44; --green-bg: rgba(92,184,92,0.08);
+    --amber: #F0AD4E; --amber-text: #ec971f; --amber-bg: rgba(240,173,78,0.08);
+    --red-text: #d9534f; --red-bg: rgba(240,80,80,0.06);
+    --font-body: 'Source Sans Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-display: 'Source Sans Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'SFMono-Regular', Consolas, monospace;
+    --radius: 3px;
+    --radius-sm: 3px;
+    --shadow: 0 1px 3px rgba(55,55,54,0.06), 0 1px 2px rgba(55,55,54,0.04);
+    --shadow-md: 0 4px 12px rgba(55,55,54,0.08);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: var(--font-body); background: var(--bg); color: var(--text); font-size: 14px; min-height: 100vh; -webkit-font-smoothing: antialiased; }
+
+.header {
+    background: linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 100%);
+    padding: 0 28px; min-height: 64px; flex-wrap: wrap;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+}
+.header-left { display: flex; align-items: center; gap: 20px; }
+.header-logo svg { height: 36px; width: auto; }
+.header-divider { width: 1px; height: 32px; background: rgba(255,255,255,0.12); }
+.header-title { font-family: var(--font-body); font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.6); letter-spacing: 0.3px; }
+
+.page-nav { display: flex; gap: 0; padding: 0 28px; background: var(--card); border-bottom: 1px solid var(--border); }
+.page-nav-link { padding: 10px 20px; font-size: 12px; font-weight: 500; color: var(--text-muted); text-decoration: none; border-bottom: 2px solid transparent; transition: all 0.15s; font-family: var(--font-body); letter-spacing: 0.3px; }
+.page-nav-link:hover { color: var(--navy); }
+.page-nav-link.active { color: var(--red); border-bottom-color: var(--red); font-weight: 600; }
+.page-nav-link:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+
+.container { max-width: 960px; margin: 0 auto; padding: 24px 20px 28px; }
+
+.card {
+    background: var(--card); border-radius: var(--radius); border: 1px solid var(--border);
+    padding: 24px; margin-bottom: 20px; box-shadow: var(--shadow);
+}
+.card h2 {
+    font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;
+    letter-spacing: 0.8px; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid var(--red);
+}
+.card-primary { border-left: 4px solid var(--red); box-shadow: var(--shadow-md); }
+
+.config-header {
+    font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;
+    letter-spacing: 0.8px; margin: 28px 0 14px; padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+}
+.config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+@media (max-width: 800px) { .config-grid { grid-template-columns: 1fr; } }
+.config-grid .card { margin-bottom: 0; }
+
+.form-row { display: flex; gap: 16px; margin-bottom: 12px; align-items: center; }
+.form-row label { font-size: 13px; font-weight: 600; color: var(--navy); min-width: 120px; }
+.form-row input, .form-row select {
+    padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 13px; font-family: var(--font-body); flex: 1; max-width: 350px;
+    color: var(--text); outline: none; transition: border-color 0.2s;
+}
+.form-row input:focus, .form-row select:focus { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(32,52,107,0.08); }
+.form-row input[type=checkbox] { flex: none; width: 18px; height: 18px; accent-color: var(--green); }
+
+.btn {
+    padding: 8px 20px; border: 1px solid transparent; border-radius: var(--radius-sm); font-size: 13px;
+    font-weight: 600; cursor: pointer; font-family: var(--font-body); transition: all 0.15s;
+    background: var(--bg); color: var(--text);
+}
+.btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-sm { padding: 5px 14px; font-size: 11px; }
+.btn-primary { background: var(--red); border-color: var(--red); color: #fff; }
+.btn-primary:hover { background: #c9302c; border-color: #c9302c; }
+.btn-secondary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.btn-secondary:hover { background: var(--navy); border-color: var(--navy); }
+.btn-success { background: var(--green); border-color: var(--green); color: #fff; }
+.btn-success:hover { background: #449d44; border-color: #449d44; }
+.btn-danger { background: var(--red); border-color: var(--red); color: #fff; }
+.btn-danger:hover { background: #c9302c; border-color: #c9302c; }
+
+.recipient-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(226,229,234,0.6); }
+.recipient-row:last-of-type { border-bottom: none; }
+.recipient-row .email { font-family: var(--font-mono); font-size: 12px; flex: 1; color: var(--navy); }
+
+.toggle-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+.toggle-row label { min-width: 180px; font-size: 13px; }
+
+.status { font-size: 12px; padding: 8px 14px; border-radius: var(--radius); margin-top: 8px; display: none; }
+.status.ok { background: var(--green-bg); color: var(--green-text); display: block; border: 1px solid rgba(92,184,92,0.2); }
+.status.err { background: var(--red-bg); color: var(--red-text); display: block; border: 1px solid rgba(240,80,80,0.2); }
+
+#previewFrame { width: 100%; height: 600px; border: 1px solid var(--border); border-radius: var(--radius); margin-top: 12px; background: #fff; }
+.actions { display: flex; gap: 12px; margin-top: 16px; }
+.btn-unsaved { box-shadow: 0 0 0 2px var(--amber); }
+.unsaved-dot { display: none; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
+.unsaved-dot.visible { display: inline-block; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+</style>
+</head><body>
+
+<div class="header">
+    <div class="header-left">
+        <div class="header-logo">
+            <svg viewBox="0 0 1500 455.14" height="36">
+                <defs><style>.hst0{fill:#fff}</style></defs>
+                <g><path class="hst0" d="M615.58,299.72l-33.21-77.5h-41.81v77.5h-43.16V83.61h82.93c52.69,0,81.72,24.56,81.72,69.16,0,27.7-11.56,47.08-35.35,59.27l-2.24,1.15,38.27,86.54h-47.13ZM540.55,185.05h39.46c22.66,0,36.19-12.07,36.19-32.29s-13.08-31.39-35.88-31.39h-39.76v63.67Z"/><path class="hst0" d="M744.85,303.61c-44.06,0-74.83-31.39-74.83-76.34s30.41-76.64,73.94-76.64,73.65,29.48,73.65,76.94v9.02l-109.01.6.41,3.01c2.87,21.08,14.89,31.33,36.75,31.33,17.58,0,30.39-6.34,34.79-17.06h37.1c-6.45,29.96-34.65,49.14-72.79,49.14ZM744.25,182.72c-19.52,0-30.84,9.22-34.62,28.18l-.63,3.18h68.14v-2.66c0-17.44-12.91-28.7-32.89-28.7Z"/><path class="hst0" d="M901.33,303.61c-41.47,0-68.26-29.5-68.26-75.14s27.97-77.83,71.25-77.83c17.37,0,34.57,7.05,42.78,17.53l4.76,6.07v-94.82h40.77v220.3h-38.38l-3.07-24.6-3.97,6.76c-7.75,13.2-25.76,21.73-45.88,21.73ZM912.4,186.61c-22.89,0-38.27,16.1-38.27,40.07s15.38,40.06,38.27,40.06,39.17-16.48,39.17-40.06-16.1-40.07-39.17-40.07Z"/><path class="hst0" d="M1039.52,375.72c-9.85,0-19.44-1.22-27.86-3.53v-33.93h22.77c16.83,0,24.26-5.51,30.62-22.69l3.06-8.13-59.11-152.02h43.57l34.4,101.29,38.18-101.29h42.04l-74.47,178.55c-12.05,29.27-27.95,41.75-53.2,41.75Z"/><path class="hst0" d="M1230.11,303.61c-36.32,0-60.18-17.9-61.6-45.85h38.56c1.75,10.69,10.66,16.76,24.84,16.76,21.31,0,23.61-10.86,23.61-15.53,0-7.24-5.24-12.04-15.56-14.27l-27.53-5.99c-27.99-6.09-38.9-17.77-38.9-41.68,0-28.2,23.51-46.41,59.88-46.41,32.62,0,54.87,18.07,56.23,45.25h-38.43c-1.09-10.45-8.65-17.06-19.88-17.06-11.8,0-19.72,6.48-19.72,16.12,0,10.39,10.4,13.98,18.22,15.77l27.87,5.99c25.16,5.52,35.91,16.92,35.91,38.09,0,29.65-24.91,48.81-63.47,48.81Z"/><path class="hst0" d="M1313.83,299.72v-144.29h40.77v144.29h-40.77ZM1333.91,126.76c-13.28,0-23.68-10.4-23.68-23.67s10.4-23.37,23.68-23.37,23.37,10.27,23.37,23.37-10.48,23.67-23.37,23.67Z"/><path class="hst0" d="M1436.53,303.61c-36.32,0-60.18-17.9-61.6-45.85h38.56c1.75,10.69,10.65,16.76,24.84,16.76,21.31,0,23.61-10.86,23.61-15.53,0-7.24-5.24-12.04-15.56-14.27l-27.53-5.99c-27.99-6.09-38.9-17.77-38.9-41.68,0-28.2,23.51-46.41,59.88-46.41,32.62,0,54.87,18.07,56.23,45.25h-38.43c-1.09-10.45-8.65-17.06-19.88-17.06-11.8,0-19.73,6.48-19.73,16.12,0,10.39,10.4,13.98,18.23,15.77l27.86,5.99c25.16,5.52,35.91,16.92,35.91,38.09,0,29.65-24.91,48.81-63.47,48.81Z"/></g>
+                <path class="hst0" d="M203.02,455.14c-6.64,0-13.11-1.31-19.22-3.91l-138.67-59.44C17.71,380.05,0,353.19,0,323.36v-146.05c0-41.06,33.41-74.47,74.47-74.47h152.18c39.03,0,72.49,29.47,76.18,67.08,2.06,20.99-4.62,41.24-18.8,57.03l-1.6,1.79,1.61,1.78c12.36,13.71,19.16,31.33,19.16,49.64v35.03c0,9.24-5.49,17.55-13.98,21.19-2.92,1.25-5.98,1.89-9.08,1.89-5.91,0-11.77-2.39-16.08-6.57-4.49-4.34-6.96-10.21-6.96-16.51v-35.03c0-15.64-12.73-28.37-28.37-28.37h-79.79v63.4c0,12.72-10.33,23.07-23.04,23.07-3.1,0-6.15-.63-9.08-1.89-8.5-3.64-13.98-11.95-13.98-21.19v-86.45c0-12.71,10.34-23.05,23.05-23.05h101.69c15.11,0,28.02-11.24,29.4-25.59.77-8.09-1.8-15.84-7.24-21.83-5.38-5.92-13.03-9.31-21-9.31H74.47c-15.65,0-28.37,12.73-28.37,28.37v146.04c0,11.36,6.75,21.61,17.19,26.1l139.73,59.89,139.73-59.88c10.45-4.49,17.19-14.73,17.19-26.1V74.47c0-15.65-12.73-28.37-28.37-28.37H24.12C11.72,46.1,1.17,36.93.1,25.23-.5,18.64,1.6,12.34,6.02,7.51,10.37,2.74,16.58,0,23.05,0h308.52c41.06,0,74.47,33.41,74.47,74.47v248.87c0,29.82-17.71,56.69-45.13,68.46l-138.68,59.44c-6.15,2.58-12.62,3.9-19.21,3.9Z"/>
+            </svg>
+        </div>
+        <div class="header-divider"></div>
+        <div class="header-title">Report Configuration</div>
+    </div>
+</div>
+
+<div class="page-nav">
+    <a href="." class="page-nav-link">Dashboard</a>
+    <a href="activity" class="page-nav-link">Activity</a>
+    <a href="reports" class="page-nav-link active">Reports</a>
+    <a href="settings" class="page-nav-link">Settings</a>
+</div>
+
+<div class="container">
+
+<div class="card card-primary">
+    <h2>Generate & Preview Report</h2>
+    <div class="form-row">
+        <label for="reportPeriod">Period</label>
+        <select id="reportPeriod">
+            <option value="daily">Daily (yesterday)</option>
+            <option value="weekly">Weekly (last 7 days)</option>
+            <option value="monthly">Monthly (last 30 days)</option>
+            <option value="1h">Last 1 hour</option>
+            <option value="6h">Last 6 hours</option>
+            <option value="24h">Last 24 hours</option>
+            <option value="today">Today</option>
+        </select>
+    </div>
+    <div class="actions">
+        <button class="btn btn-secondary" onclick="previewReport()">Preview</button>
+        <button class="btn btn-primary" onclick="sendReport()">Generate & Send Now</button>
+    </div>
+    <p style="font-size:11px;color:var(--text-dim);margin-top:8px">For daily/weekly/monthly: sends to subscribed recipients. For other periods: sends to all recipients.</p>
+    <div id="sendStatus" class="status" aria-live="polite"></div>
+    <iframe id="previewFrame" title="Report preview" style="display:none"></iframe>
+</div>
+
+<div class="config-header">Email & Schedule Configuration</div>
+
+<div class="config-grid">
+    <div>
+        <div class="card">
+            <h2>SMTP Settings</h2>
+            <div class="form-row"><label for="smtpServer">Server</label><input type="text" id="smtpServer" placeholder="smtp.gmail.com"></div>
+            <div class="form-row"><label for="smtpPort">Port</label><input type="number" id="smtpPort" placeholder="465" style="max-width:100px"></div>
+            <div class="form-row"><label for="smtpUser">Username</label><input type="text" id="smtpUser" placeholder="soporte@company.com"></div>
+            <div class="form-row"><label for="smtpPass">Password</label><input type="password" id="smtpPass" placeholder="App password"></div>
+            <div class="form-row"><label for="smtpFrom">From Address</label><input type="text" id="smtpFrom" placeholder="soporte@company.com"></div>
+            <div class="actions">
+                <button class="btn btn-secondary" onclick="testSmtp()">Test Connection</button>
+                <span style="font-size:11px;color:var(--text-dim)">Tests using the values above — no need to save first</span>
+            </div>
+            <div id="smtpStatus" class="status" aria-live="polite"></div>
+        </div>
+        <div class="card">
+            <h2>Branding</h2>
+            <div class="form-row"><label for="brandCompany">Company Name</label><input type="text" id="brandCompany" placeholder="IPS Dashboard"></div>
+            <div class="form-row"><label for="brandCustomer">Customer Name</label><input type="text" id="brandCustomer" placeholder="Colorboxom"></div>
+        </div>
+    </div>
+    <div>
+        <div class="card">
+            <h2>Report Content</h2>
+            <div class="toggle-row"><label><input type="checkbox" id="cTop" checked> Top blocked domains</label><input type="number" id="cTopN" value="15" style="width:60px;padding:4px"> count</div>
+            <div class="toggle-row"><label><input type="checkbox" id="cSigs" checked> Top alert signatures</label></div>
+            <div class="toggle-row"><label><input type="checkbox" id="cVlan" checked> Per-network breakdown</label></div>
+            <div class="toggle-row"><label><input type="checkbox" id="cCat" checked> Category stats</label></div>
+            <div class="toggle-row"><label><input type="checkbox" id="cWl" checked> Whitelist stats</label></div>
+            <div class="toggle-row"><label><input type="checkbox" id="cBl" checked> Custom blocklist hits</label></div>
+            <div class="toggle-row"><label><input type="checkbox" id="cIps" checked> Top source devices</label></div>
+            <div class="toggle-row"><label><input type="checkbox" id="cHeat" checked> Hourly heatmap</label></div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Recipients</h2>
+    <div id="recipientList"></div>
+    <div class="form-row" style="margin-top:12px">
+        <input type="text" id="newRecipient" placeholder="admin@company.com" style="max-width:250px">
+        <label style="min-width:auto"><input type="checkbox" id="newDaily" checked> Daily Report</label>
+        <label style="min-width:auto"><input type="checkbox" id="newWeekly" checked> Weekly Report</label>
+        <label style="min-width:auto"><input type="checkbox" id="newMonthly"> Monthly Report</label>
+        <button class="btn btn-success btn-sm" onclick="addRecipient()">+ Add</button>
+    </div>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;justify-content:flex-end;margin-top:4px">
+    <div id="saveStatus" class="status" style="margin:0" aria-live="polite"></div>
+    <span id="unsavedDot" class="unsaved-dot"></span>
+    <button class="btn btn-primary" id="btnSaveAll" onclick="saveConfig()">Save All Settings</button>
+</div>
+
+</div>
+
+<script>
+function esc(s) { if (!s) return ''; let d = document.createElement('div'); d.textContent = String(s); return d.innerHTML; }
+let config = {};
+
+function loadConfig() {
+    fetch('api/report/config').then(r=>r.json()).then(d => {
+        config = d;
+        let s = d.smtp || {};
+        document.getElementById('smtpServer').value = s.server || '';
+        document.getElementById('smtpPort').value = s.port || 465;
+        document.getElementById('smtpUser').value = s.username || '';
+        document.getElementById('smtpFrom').value = s.from_address || '';
+        if (s.password_b64) document.getElementById('smtpPass').value = '********';
+        let c = d.content || {};
+        document.getElementById('cTop').checked = c.top_domains !== false;
+        document.getElementById('cTopN').value = c.top_domains_count || 15;
+        document.getElementById('cSigs').checked = c.top_signatures !== false;
+        document.getElementById('cVlan').checked = c.per_vlan_breakdown !== false;
+        document.getElementById('cCat').checked = c.category_stats !== false;
+        document.getElementById('cWl').checked = c.whitelist_stats !== false;
+        document.getElementById('cBl').checked = c.custom_blocklist_hits !== false;
+        document.getElementById('cIps').checked = c.top_source_ips !== false;
+        document.getElementById('cHeat').checked = c.hourly_heatmap !== false;
+        let b = d.branding || {};
+        document.getElementById('brandCompany').value = b.company_name || 'IPS Dashboard';
+        document.getElementById('brandCustomer').value = b.customer_name || '';
+        renderRecipients();
+        savedConfigSnapshot = JSON.stringify(getConfigFromForm());
+        document.querySelectorAll('.container input, .container select').forEach(el => {
+            el.addEventListener('input', checkUnsaved);
+            el.addEventListener('change', checkUnsaved);
+        });
+    }).catch(e => {
+        let st = document.getElementById('smtpStatus');
+        st.className = 'status err'; st.textContent = 'Error loading config: ' + e.message;
+    });
+}
+
+function renderRecipients() {
+    let list = config.recipients || [];
+    let h = '';
+    list.forEach((r, i) => {
+        h += '<div class="recipient-row"><span class="email">' + esc(r.email) + '</span>';
+        h += '<label style="min-width:auto;font-size:12px"><input type="checkbox" ' + (r.daily?'checked':'') + ' onchange="toggleRecipient('+i+',\'daily\',this.checked)"> Daily</label>';
+        h += '<label style="min-width:auto;font-size:12px"><input type="checkbox" ' + (r.weekly?'checked':'') + ' onchange="toggleRecipient('+i+',\'weekly\',this.checked)"> Weekly</label>';
+        h += '<label style="min-width:auto;font-size:12px"><input type="checkbox" ' + (r.monthly?'checked':'') + ' onchange="toggleRecipient('+i+',\'monthly\',this.checked)"> Monthly</label>';
+        h += '<button class="btn btn-sm btn-danger" onclick="removeRecipient('+i+')">Remove</button></div>';
+    });
+    document.getElementById('recipientList').innerHTML = h || '<p style="color:var(--text-dim);font-size:13px;padding:8px 0">No recipients configured</p>';
+}
+
+function addRecipient() {
+    let email = document.getElementById('newRecipient').value.trim();
+    if (!email || !email.includes('@')) return;
+    if (!config.recipients) config.recipients = [];
+    config.recipients.push({
+        email: email,
+        daily: document.getElementById('newDaily').checked,
+        weekly: document.getElementById('newWeekly').checked,
+        monthly: document.getElementById('newMonthly').checked
+    });
+    document.getElementById('newRecipient').value = '';
+    renderRecipients();
+    saveConfig();
+}
+
+function removeRecipient(i) {
+    config.recipients.splice(i, 1);
+    renderRecipients();
+    saveConfig();
+}
+
+function toggleRecipient(i, field, val) {
+    config.recipients[i][field] = val;
+    saveConfig();
+}
+
+function getConfigFromForm() {
+    let pw = document.getElementById('smtpPass').value;
+    let smtp = {
+        server: document.getElementById('smtpServer').value,
+        port: parseInt(document.getElementById('smtpPort').value) || 465,
+        username: document.getElementById('smtpUser').value,
+        from_address: document.getElementById('smtpFrom').value,
+    };
+    if (pw && pw !== '********') smtp.password_b64 = btoa(pw);
+    else if (config.smtp && config.smtp.password_b64) smtp.password_b64 = config.smtp.password_b64;
+    return {
+        smtp: smtp,
+        recipients: config.recipients || [],
+        content: {
+            top_domains: document.getElementById('cTop').checked,
+            top_domains_count: parseInt(document.getElementById('cTopN').value) || 15,
+            top_signatures: document.getElementById('cSigs').checked,
+            per_vlan_breakdown: document.getElementById('cVlan').checked,
+            category_stats: document.getElementById('cCat').checked,
+            whitelist_stats: document.getElementById('cWl').checked,
+            custom_blocklist_hits: document.getElementById('cBl').checked,
+            top_source_ips: document.getElementById('cIps').checked,
+            hourly_heatmap: document.getElementById('cHeat').checked,
+        },
+        branding: {
+            company_name: document.getElementById('brandCompany').value || 'IPS Dashboard',
+            customer_name: document.getElementById('brandCustomer').value || '',
+        }
+    };
+}
+
+function saveConfig() {
+    config = getConfigFromForm();
+    fetch('api/report/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(config)})
+    .then(r=>r.json()).then(d => {
+        let st = document.getElementById('saveStatus');
+        st.className = 'status ' + (d.ok ? 'ok' : 'err');
+        st.textContent = d.msg || 'Saved';
+        if (d.ok) { savedConfigSnapshot = JSON.stringify(getConfigFromForm()); checkUnsaved(); }
+        setTimeout(() => { st.className = 'status'; }, 3000);
+    }).catch(e => {
+        let st = document.getElementById('saveStatus');
+        st.className = 'status err'; st.textContent = 'Error saving: ' + e.message;
+    });
+}
+
+function testSmtp() {
+    let cfg = getConfigFromForm();
+    let st = document.getElementById('smtpStatus');
+    st.className = 'status ok'; st.textContent = 'Testing connection...';
+    fetch('api/report/test-smtp', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(cfg)})
+    .then(r=>r.json()).then(d => {
+        st.className = 'status ' + (d.ok ? 'ok' : 'err');
+        st.textContent = d.msg;
+    }).catch(e => {
+        st.className = 'status err'; st.textContent = 'Connection error: ' + e.message;
+    });
+}
+
+function previewReport() {
+    let period = document.getElementById('reportPeriod').value;
+    let frame = document.getElementById('previewFrame');
+    frame.style.display = 'block';
+    frame.src = 'api/report/preview?period=' + period;
+}
+
+function sendReport() {
+    let period = document.getElementById('reportPeriod').value;
+    let st = document.getElementById('sendStatus');
+    st.className = 'status ok'; st.textContent = 'Generating and sending...';
+    fetch('api/report/send', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({period:period})})
+    .then(r=>r.json()).then(d => {
+        st.className = 'status ' + (d.ok ? 'ok' : 'err');
+        st.textContent = d.msg || (d.ok ? 'Sent' : 'Failed');
+        if (d.ok) setTimeout(() => { st.className = 'status'; }, 8000);
+    }).catch(e => {
+        st.className = 'status err'; st.textContent = 'Error: ' + e.message;
+    });
+}
+
+let savedConfigSnapshot = '';
+function checkUnsaved() {
+    let current = JSON.stringify(getConfigFromForm());
+    let dot = document.getElementById('unsavedDot');
+    let btn = document.getElementById('btnSaveAll');
+    if (current !== savedConfigSnapshot) {
+        dot.classList.add('visible');
+        btn.classList.add('btn-unsaved');
+    } else {
+        dot.classList.remove('visible');
+        btn.classList.remove('btn-unsaved');
+    }
+}
+loadConfig();
+</script>
+</body></html>

@@ -1,0 +1,47 @@
+rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /var/lib/php/tmp/opnsense_acl_cache.json
+mkdir -p /usr/local/etc/suricata/opnsense.rules
+mkdir -p /var/db/ips-dashboard
+# One-time fix: remove stale Zenarmor/Sensei python module from Unbound config
+if grep -q 'python iterator' /var/unbound/unbound.conf 2>/dev/null; then
+    sed -i '' 's/module-config: "python iterator"/module-config: "iterator"/' /var/unbound/unbound.conf
+    sed -i '' '/^python:/,/python-script/d' /var/unbound/unbound.conf
+fi
+# Stop old daemons via pidfiles, fall back to pkill for first upgrade
+for pidfile in /var/run/ipsdashboard-dashboard.pid /var/run/ipsdashboard-autoisolate.pid; do
+    if [ -f "$pidfile" ]; then
+        kill $(cat "$pidfile") 2>/dev/null
+        rm -f "$pidfile"
+    fi
+done
+# Kill both v1.x and v2.x daemon names
+pkill -f "suricata-dashboard\.py" 2>/dev/null
+pkill -f "daemons/dashboard\.py" 2>/dev/null
+pkill -f "auto_isolate\.py" 2>/dev/null
+sleep 1
+# Remove v1.x files that were moved to lib/, cli/, daemons/ in v2
+SCRIPTS=/usr/local/opnsense/scripts/ips-dashboard
+for old in suricata-dashboard.py suricata-categories.py suricata_reports.py \
+           auto_isolate.py setup.py change-lan.py net_helpers.py \
+           category_loader.py benchmark-reload.py; do
+    rm -f "$SCRIPTS/$old"
+done
+rm -rf "$SCRIPTS/__pycache__"
+# Background configctl calls — pkg segfaults on some systems when
+# configd-dependent commands run synchronously in post-install
+(
+    exec >> /var/log/ipsdashboard-install.log 2>&1
+    echo "=== $(date) POST_INSTALL ==="
+    sleep 2
+    configctl webgui restart
+    configctl ipsdashboard start
+    # Regenerate rules on upgrade if categories exist
+    if [ -f /usr/local/etc/suricata/opnsense.rules/categories.json ]; then
+        configctl ipsdashboard regenerate
+    fi
+    # Backfill existing eve.json events into SQLite on first install/upgrade
+    if [ ! -f /var/db/ips-dashboard/events.db ] || [ "$(sqlite3 /var/db/ips-dashboard/events.db 'SELECT COUNT(*) FROM events' 2>/dev/null)" = "0" ]; then
+        echo "Backfilling events from eve.json into SQLite..."
+        /usr/local/bin/python3 /usr/local/opnsense/scripts/ips-dashboard/daemons/auto_isolate.py --backfill 2>&1 || true
+    fi
+    echo "=== $(date) POST_INSTALL complete ==="
+) &
