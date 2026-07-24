@@ -422,14 +422,37 @@ def generate_rules(state):
 
 
 def ensure_installed():
-    if not os.path.exists(INSTALLED_RULES):
-        return
-    with open(INSTALLED_RULES) as f:
-        content = f.read()
-    if RULES_FILENAME not in content:
-        with open(INSTALLED_RULES, "a") as f:
-            f.write(f" - {RULES_FILENAME}\n")
-        print(f"Added {RULES_FILENAME} to {INSTALLED_RULES}")
+    """Register custom-categories.rules in config.xml so OPNsense's
+    template reload preserves it in installed_rules.yaml."""
+    import uuid as _uuid
+    import xml.etree.ElementTree as _ET
+    try:
+        tree = _ET.parse("/conf/config.xml")
+        root = tree.getroot()
+        ids = root.find(".//OPNsense/IDS")
+        if ids is None:
+            return
+        files = ids.find("files")
+        if files is None:
+            files = _ET.SubElement(ids, "files")
+        for f in files.findall("file"):
+            if f.findtext("filename") == RULES_FILENAME:
+                return
+        file_el = _ET.SubElement(files, "file")
+        file_el.set("uuid", str(_uuid.uuid4()))
+        _ET.SubElement(file_el, "filename").text = RULES_FILENAME
+        _ET.SubElement(file_el, "enabled").text = "1"
+        from lib.xml_helpers import safe_write_xml
+        safe_write_xml(root)
+        print(f"Registered {RULES_FILENAME} in config.xml IDS files")
+    except Exception as e:
+        print(f"WARNING: could not register {RULES_FILENAME} in config.xml: {e}")
+        if os.path.exists(INSTALLED_RULES):
+            with open(INSTALLED_RULES) as f:
+                content = f.read()
+            if RULES_FILENAME not in content:
+                with open(INSTALLED_RULES, "a") as f:
+                    f.write(f" - {RULES_FILENAME}\n")
 
 
 def rebuild_allowlist(net_key):
