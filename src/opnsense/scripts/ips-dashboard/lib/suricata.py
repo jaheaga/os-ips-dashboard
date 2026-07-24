@@ -439,7 +439,7 @@ def ensure_installed():
             if f.findtext("filename") == RULES_FILENAME:
                 return
         file_el = _ET.SubElement(files, "file")
-        file_el.set("uuid", str(_uuid.uuid4()))
+        _ET.SubElement(file_el, "uuid").text = str(_uuid.uuid4())
         _ET.SubElement(file_el, "filename").text = RULES_FILENAME
         _ET.SubElement(file_el, "enabled").text = "1"
         from lib.xml_helpers import safe_write_xml
