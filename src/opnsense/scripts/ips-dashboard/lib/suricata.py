@@ -23,10 +23,10 @@ from lib.net_helpers import (
 )
 from lib.category_loader import build_categories
 from lib.config import load_site_config, load_vlan_policies, RULES_DIR, invalidate_site_config_cache
-RULES_FILE = os.path.join(RULES_DIR, "custom-categories.rules")
-THRESHOLD_FILE = "/usr/local/etc/suricata/threshold.config"
-INSTALLED_RULES = "/usr/local/etc/suricata/installed_rules.yaml"
+RULES_SOURCE_DIR = "/usr/local/etc/suricata/rules"
 RULES_FILENAME = "custom-categories.rules"
+RULES_FILE = os.path.join(RULES_SOURCE_DIR, RULES_FILENAME)
+THRESHOLD_FILE = "/usr/local/etc/suricata/threshold.config"
 SURICATA_SOCKET = "/var/run/suricata-command.socket"
 
 SID_BLOCKLIST_BASE = 9100000
@@ -413,46 +413,28 @@ def generate_rules(state):
         for name_b, start_b, _ in ranges[i + 1:]:
             assert end_a <= start_b, f"SID range overlap: {name_a} end {end_a} >= {name_b} start {start_b}"
 
+    os.makedirs(RULES_SOURCE_DIR, exist_ok=True)
     _atomic_file_write(RULES_FILE, "\n".join(lines))
     active = sum(1 for c in state if state[c].get('enabled'))
     if skipped_nets:
         unique_skipped = sorted(set(skipped_nets))
         print(f"WARNING: policies skipped for {len(unique_skipped)} networks missing from site-config: {', '.join(unique_skipped)}")
     print(f"Generated {RULES_FILE} with {active} active categories")
+    run_install_rules()
 
 
-def ensure_installed():
-    """Register custom-categories.rules in config.xml so OPNsense's
-    template reload preserves it in installed_rules.yaml."""
-    import uuid as _uuid
-    import xml.etree.ElementTree as _ET
-    try:
-        tree = _ET.parse("/conf/config.xml")
-        root = tree.getroot()
-        ids = root.find(".//OPNsense/IDS")
-        if ids is None:
-            return
-        files = ids.find("files")
-        if files is None:
-            files = _ET.SubElement(ids, "files")
-        for f in files.findall("file"):
-            if f.findtext("filename") == RULES_FILENAME:
-                return
-        file_el = _ET.SubElement(files, "file")
-        _ET.SubElement(file_el, "uuid").text = str(_uuid.uuid4())
-        _ET.SubElement(file_el, "filename").text = RULES_FILENAME
-        _ET.SubElement(file_el, "enabled").text = "1"
-        from lib.xml_helpers import safe_write_xml
-        safe_write_xml(root)
-        print(f"Registered {RULES_FILENAME} in config.xml IDS files")
-    except Exception as e:
-        print(f"WARNING: could not register {RULES_FILENAME} in config.xml: {e}")
-        if os.path.exists(INSTALLED_RULES):
-            with open(INSTALLED_RULES) as f:
-                content = f.read()
-            if RULES_FILENAME not in content:
-                with open(INSTALLED_RULES, "a") as f:
-                    f.write(f" - {RULES_FILENAME}\n")
+def run_install_rules():
+    """Run OPNsense's installRules.py to copy staging -> output and register in installed_rules.yaml."""
+    import sys as _sys
+    script = "/usr/local/opnsense/scripts/suricata/installRules.py"
+    if os.path.exists(script):
+        result = subprocess.run([_sys.executable, script], capture_output=True, timeout=120)
+        if result.returncode == 0:
+            print("installRules.py: rules copied to output dir")
+        else:
+            print(f"WARNING: installRules.py failed: {result.stderr.decode()[:200]}")
+    else:
+        print(f"WARNING: {script} not found — rules may not persist after OPNsense updates")
 
 
 def rebuild_allowlist(net_key):
