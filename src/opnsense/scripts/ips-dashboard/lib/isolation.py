@@ -18,8 +18,15 @@ from lib.pf_rules import ensure_isolation_rules, _rules_in_pf
 
 log = logging.getLogger(__name__)
 
-ISOLATED_FILE = "/var/run/isolated_hosts.json"
-ISOLATION_HISTORY_FILE = "/var/log/isolation_history.json"
+# Persistent (not /var/run, which is a tmpfs on OPNsense and empties on reboot,
+# silently releasing isolated hosts). Old locations are migrated once.
+STATE_DIR = "/var/db/ips-dashboard"
+ISOLATED_FILE = os.path.join(STATE_DIR, "isolated_hosts.json")
+ISOLATION_HISTORY_FILE = os.path.join(STATE_DIR, "isolation_history.json")
+_LEGACY_STATE = {
+    "/var/run/isolated_hosts.json": ISOLATED_FILE,
+    "/var/log/isolation_history.json": ISOLATION_HISTORY_FILE,
+}
 PF_TABLE = "ipsdashboard_isolated"
 
 _lan_networks = None
@@ -110,6 +117,21 @@ def may_isolate(ip, sid):
     return not is_exempt(ip, sid)
 
 
+def migrate_state_files():
+    """Move isolation state from pre-2.2 locations (idempotent)."""
+    os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
+    for old, new in _LEGACY_STATE.items():
+        if os.path.exists(old) and not os.path.exists(new):
+            try:
+                with open(old) as f:
+                    data = json.load(f)
+                _atomic_json_write(new, data)
+                os.remove(old)
+                log.info("Migrated %s -> %s", old, new)
+            except (OSError, json.JSONDecodeError) as e:
+                log.warning("Could not migrate %s: %s", old, e)
+
+
 def load_isolated():
     if os.path.exists(ISOLATED_FILE):
         with open(ISOLATED_FILE) as f:
@@ -118,6 +140,7 @@ def load_isolated():
 
 
 def save_isolated(data):
+    os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
     _atomic_json_write(ISOLATED_FILE, data)
 
 
@@ -138,6 +161,7 @@ def log_history(ip, action, reason="", sid=0):
     })
     if len(history) > 500:
         history = history[-500:]
+    os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
     _atomic_json_write(ISOLATION_HISTORY_FILE, history)
 
 
@@ -242,6 +266,7 @@ def _migrate_from_virusprot():
 
 def reconcile_table():
     """Ensure pf table matches isolated_hosts.json — re-add missing entries."""
+    migrate_state_files()
     ensure_isolation_rules()
     _migrate_from_virusprot()
     isolated = load_isolated()

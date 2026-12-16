@@ -366,17 +366,9 @@ def _run_setup(iface_list, mode):
         return
     total = 7
     try:
-        _update_progress(1, total, "Loading ipdivert kernel module...")
-        subprocess.run(["kldload", "ipdivert"], capture_output=True)
-        loader_path = "/boot/loader.conf.local"
-        try:
-            with open(loader_path) as f:
-                content = f.read()
-        except FileNotFoundError:
-            content = ""
-        if "ipdivert" not in content:
-            with open(loader_path, "a") as f:
-                f.write('ipdivert_load="YES"\n')
+        # Netmap IPS mode does not use divert sockets; the old ipdivert
+        # kldload + loader.conf.local entry was a leftover from divert mode.
+        _update_progress(1, total, "Preparing IDS setup...")
 
         _update_progress(2, total, "Writing IDS configuration...")
         os.makedirs(RULES_DIR, exist_ok=True)

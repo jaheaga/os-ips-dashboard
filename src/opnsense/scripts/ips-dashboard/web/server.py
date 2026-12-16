@@ -2,6 +2,7 @@
 Web server and routing for the IPS Dashboard dashboard.
 """
 
+import errno
 import hmac
 import json
 import logging
@@ -9,6 +10,7 @@ import os
 import secrets
 import sys
 import threading
+import time
 import uuid
 
 _SCRIPTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -248,7 +250,17 @@ def run_server():
     global _proxy_secret
     _proxy_secret = _load_or_create_secret()
     ThreadingHTTPServer.daemon_threads = True
-    server = ThreadingHTTPServer(("127.0.0.1", LISTEN_PORT), DashboardHandler)
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", LISTEN_PORT), DashboardHandler)
+    except OSError as e:
+        if e.errno != errno.EADDRINUSE:
+            raise
+        # Another instance owns the port. One line instead of a traceback, and
+        # a pause so a supervisor restart loop can't flood the log.
+        _log.error("Port %d already in use; another dashboard instance is running", LISTEN_PORT)
+        print(f"Port {LISTEN_PORT} already in use; exiting", flush=True)
+        time.sleep(60)
+        sys.exit(1)
     print(f"Suricata Dashboard running on http://127.0.0.1:{LISTEN_PORT}")
     try:
         server.serve_forever()

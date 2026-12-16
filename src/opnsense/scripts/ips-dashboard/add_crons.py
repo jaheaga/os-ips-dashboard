@@ -22,13 +22,6 @@ jobs = cron.find("jobs")
 if jobs is None:
     jobs = ET.SubElement(cron, "jobs")
 
-# Remove all existing IPS Dashboard jobs and re-add for idempotent refresh
-removed = 0
-for job in list(jobs.findall("job")):
-    if job.findtext("origin", "") == "IpsDashboard":
-        jobs.remove(job)
-        removed += 1
-
 new_jobs = [
     {
         "command": "ipsdashboard update",
@@ -52,8 +45,25 @@ new_jobs = [
     },
 ]
 
+# Only touch config.xml when something is actually missing or obsolete.
+# Existing jobs are left as they are, so schedule/enabled edits made in the
+# GUI (System > Settings > Cron) survive service restarts.
+wanted = {j["command"]: j for j in new_jobs}
+existing = [job for job in jobs.findall("job") if job.findtext("origin", "") == "IpsDashboard"]
+present = set()
+removed = 0
+for job in existing:
+    cmd = job.findtext("command", "")
+    if cmd in wanted and cmd not in present:
+        present.add(cmd)
+    else:
+        jobs.remove(job)  # obsolete command or duplicate
+        removed += 1
+
 count = 0
-for j in new_jobs:
+for cmd, j in wanted.items():
+    if cmd in present:
+        continue
     job = ET.SubElement(jobs, "job")
     job.set("uuid", str(uuid.uuid4()))
     ET.SubElement(job, "origin").text = "IpsDashboard"
@@ -73,5 +83,6 @@ if removed > 0 or count > 0:
     safe_write_xml(tree, "/conf/config.xml")
     subprocess.run(["configctl", "template", "reload", "OPNsense/Cron"],
                    capture_output=True, timeout=30)
-
-print(f"{count} cron jobs written ({removed} replaced)")
+    print(f"Cron jobs: {count} added, {removed} removed")
+else:
+    print("Cron jobs: already registered, config.xml unchanged")

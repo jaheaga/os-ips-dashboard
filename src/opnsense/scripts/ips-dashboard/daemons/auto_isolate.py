@@ -134,7 +134,7 @@ def monitor():
                         break
 
                     now = time.time()
-                    if now - last_reconcile > 300:
+                    if now - last_reconcile > 60:
                         refresh_lan_prefixes()
                         reconcile_table()
                         last_reconcile = now

@@ -1,0 +1,15 @@
+# pkg 2.3.1 (OPNsense 26.1) segfaults when an extracted file collides with an
+# existing file at the same path that no package owns. Hand-deployed copies of
+# files this package ships (e.g. check-suricata.sh and the health cron added
+# manually on firewalls running 2.1) trigger it and leave .pkgtemp files.
+# They are about to be replaced by the packaged version, so remove them first.
+for f in \
+    /usr/local/opnsense/scripts/ips-dashboard/check-suricata.sh \
+    /usr/local/opnsense/scripts/ips-dashboard/reopen-logs.sh \
+    /usr/local/opnsense/scripts/ips-dashboard/lib/exemptions.py \
+    /usr/local/opnsense/scripts/ips-dashboard/web/validators.py \
+    /usr/local/opnsense/mvc/app/controllers/OPNsense/IpsDashboard/Api/ProxyController.php \
+    /usr/local/etc/cron.d/ipsdashboard-suricata-health \
+    /usr/local/etc/newsyslog.conf.d/ips-dashboard.conf; do
+    rm -f "$f"
+done
