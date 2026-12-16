@@ -15,6 +15,7 @@ from lib.config import RULES_DIR, count_lines as _count_lines, load_site_config,
 from lib import db
 from lib.xml_helpers import safe_write_xml as _shared_safe_write_xml
 from lib.networks import sync_site_config
+from lib.ids_interfaces import detect_interfaces
 
 _SCRIPTS_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -43,61 +44,6 @@ def safe_write_xml(root, path="/conf/config.xml"):
         import shutil
         shutil.copy2(path, backup)
     _shared_safe_write_xml(root, path)
-
-def detect_interfaces():
-    tree = ET.parse("/conf/config.xml")
-    root = tree.getroot()
-    interfaces_el = root.find("interfaces")
-    if interfaces_el is None:
-        return []
-
-    result = []
-    for child in interfaces_el:
-        name = child.tag
-        device = child.findtext("if", "")
-        descr = child.findtext("descr", "")
-        ip = child.findtext("ipaddr", "")
-        subnet = child.findtext("subnet", "")
-        enabled = child.findtext("enable", "0")
-
-        if device in ("lo0", "pflog0", "pfsync0") or name in ("lo0",):
-            continue
-
-        is_bridge = "bridge" in device.lower()
-        bridge_members = []
-        if is_bridge:
-            for br in root.findall(".//bridges/bridge"):
-                members_text = br.findtext("members", "")
-                br_if = br.findtext("bridgeif", "")
-                if br_if == device and members_text:
-                    bridge_members = [m.strip() for m in members_text.split(",") if m.strip()]
-
-        is_vpn = device.startswith(("wg", "tun", "tailscale", "ovpn"))
-        is_vlan = "vlan" in device.lower()
-        recommended = (name == "lan" and not is_bridge) or is_vpn
-        if is_bridge and name == "lan":
-            recommended = True
-
-        ip_display = ""
-        if ip and ip not in ("dhcp", "dhcp6", "pppoe"):
-            ip_display = f"{ip}/{subnet}" if subnet else ip
-        elif ip in ("dhcp", "dhcp6", "pppoe"):
-            ip_display = ip.upper()
-
-        result.append({
-            "name": name,
-            "device": device,
-            "description": descr or name.upper(),
-            "ip": ip_display,
-            "enabled": enabled == "1",
-            "recommended": recommended,
-            "is_bridge": is_bridge,
-            "bridge_members": bridge_members,
-            "is_vpn": is_vpn,
-            "is_vlan": is_vlan,
-        })
-    return result
-
 
 def get_ids_status():
     running = False

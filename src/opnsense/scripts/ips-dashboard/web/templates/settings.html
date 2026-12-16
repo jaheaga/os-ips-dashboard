@@ -526,9 +526,11 @@ async function loadInterfaces() {
             let badges = '';
             if (iface.recommended) badges += '<span class="ids-iface-badge rec">Recommended</span> ';
             if (iface.is_vpn) badges += '<span class="ids-iface-badge vpn">VPN</span> ';
+            if (iface.is_vlan) badges += '<span class="ids-iface-badge vpn">VLAN</span> ';
             if (iface.name === 'wan') badges += '<span class="ids-iface-badge wan">WAN</span> ';
             let detail = esc(iface.device);
             if (iface.ip) detail += ' — ' + esc(iface.ip);
+            if (iface.reason) detail += '<br><span style="color:var(--text-dim)">' + esc(iface.reason) + '</span>';
             html += '<label class="ids-iface-item' + (iface.recommended ? ' selected' : '') + '">'
                 + '<input type="checkbox" data-iface="' + esc(iface.name) + '"' + (iface.recommended ? ' checked' : '') + ' onchange="this.closest(\'.ids-iface-item\').classList.toggle(\'selected\',this.checked)">'
                 + '<div><div class="ids-iface-name">' + esc(iface.description) + ' (' + esc(iface.name) + ') ' + badges + '</div>'

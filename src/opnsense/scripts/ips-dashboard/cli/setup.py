@@ -24,6 +24,7 @@ CONFIG_XML = "/conf/config.xml"
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib.xml_helpers import safe_write_xml
 from lib.pf_rules import ensure_isolation_rules
+from lib.ids_interfaces import default_ids_interfaces
 
 RULESETS = [
     "emerging-dns.rules",
@@ -78,7 +79,9 @@ def _check_suricata_version():
 
 def setup_ids(force=False):
     desired_mode = os.environ.get("IPSDASHBOARD_IDS_MODE", "netmap")
-    desired_ifaces = os.environ.get("IPSDASHBOARD_IDS_INTERFACES", "lan")
+    # Explicit override wins; otherwise LAN + VPNs + VLANs not covered by an
+    # inspected parent NIC (see lib/ids_interfaces.py).
+    desired_ifaces = os.environ.get("IPSDASHBOARD_IDS_INTERFACES") or default_ids_interfaces()
 
     ok, version_msg = _check_suricata_version()
     if not ok:
