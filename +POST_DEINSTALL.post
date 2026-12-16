@@ -70,5 +70,7 @@ configctl ids reload 2>/dev/null
 # Clear caches
 rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /var/lib/php/tmp/opnsense_acl_cache.json
 
+rm -f /usr/local/etc/lighttpd_webgui/conf.d/ipsdashboard-proxy.conf /var/db/ips-dashboard/proxy.secret
+
 # Restart webgui to remove proxy config
 if [ -f /var/run/lighttpd-webgui.pid ]; then configctl webgui restart; fi

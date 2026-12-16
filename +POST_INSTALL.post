@@ -31,6 +31,11 @@ rm -f /usr/local/etc/suricata/opnsense.rules/custom-categories.rules
 rm -f /usr/local/etc/cron.d/suricata-categories-watchdog
 rm -f /usr/local/etc/suricata/opnsense.rules/.reload-pending
 rm -f /usr/local/etc/suricata/conf.d/unix-command.yaml
+# Since 1.1 the dashboard is served only via the authenticated API proxy; drop the old
+# unauthenticated lighttpd passthrough (may also exist from manual deploys)
+rm -f /usr/local/etc/lighttpd_webgui/conf.d/ipsdashboard-proxy.conf
+# New ACL pattern (api/ipsdashboard/*) must not be masked by a stale cache
+rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /var/lib/php/tmp/opnsense_acl_cache.json
 # Background configctl calls — pkg segfaults on some systems when
 # configd-dependent commands run synchronously in post-install
 (

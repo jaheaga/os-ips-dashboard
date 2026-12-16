@@ -2,19 +2,49 @@
 Web server and routing for the IPS Dashboard dashboard.
 """
 
+import hmac
 import json
 import logging
 import os
+import secrets
 import sys
+import threading
 import uuid
 
 _SCRIPTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _SCRIPTS_DIR)
 
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlparse
 
 LISTEN_PORT = 5637
+
+# Requests must come through the OPNsense API proxy
+# (controllers/OPNsense/IpsDashboard/Api/ProxyController.php), which enforces the
+# OPNsense login, ACL and CSRF, and adds this shared secret.
+SECRET_FILE = "/var/db/ips-dashboard/proxy.secret"
+SECRET_HEADER = "X-IpsDashboard-Proxy-Secret"
+_proxy_secret = None
+
+# Handlers do read-modify-write on JSON/list files; serialize all mutations.
+_POST_LOCK = threading.Lock()
+
+
+def _load_or_create_secret():
+    os.makedirs(os.path.dirname(SECRET_FILE), mode=0o700, exist_ok=True)
+    try:
+        with open(SECRET_FILE) as f:
+            value = f.read().strip()
+        if len(value) >= 32:
+            return value
+    except OSError:
+        pass
+    value = secrets.token_urlsafe(48)
+    fd = os.open(SECRET_FILE + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(value + "\n")
+    os.rename(SECRET_FILE + ".tmp", SECRET_FILE)
+    return value
 _log = logging.getLogger("ipsdashboard-dashboard")
 
 from web.handlers.dashboard import (
@@ -162,7 +192,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _authorized(self):
+        supplied = self.headers.get(SECRET_HEADER, "")
+        if _proxy_secret and supplied and hmac.compare_digest(supplied, _proxy_secret):
+            return True
+        self.respond_json({"ok": False, "msg": "Forbidden"}, 403)
+        return False
+
     def do_GET(self):
+        if not self._authorized():
+            return
         try:
             self._handle_get()
         except Exception:
@@ -180,8 +219,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
+        if not self._authorized():
+            return
         try:
-            self._handle_post()
+            with _POST_LOCK:
+                self._handle_post()
         except json.JSONDecodeError:
             self.respond_json({"ok": False, "msg": "Invalid JSON in request body"}, 400)
         except Exception:
@@ -203,7 +245,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
 
 def run_server():
-    server = HTTPServer(("127.0.0.1", LISTEN_PORT), DashboardHandler)
+    global _proxy_secret
+    _proxy_secret = _load_or_create_secret()
+    ThreadingHTTPServer.daemon_threads = True
+    server = ThreadingHTTPServer(("127.0.0.1", LISTEN_PORT), DashboardHandler)
     print(f"Suricata Dashboard running on http://127.0.0.1:{LISTEN_PORT}")
     try:
         server.serve_forever()
