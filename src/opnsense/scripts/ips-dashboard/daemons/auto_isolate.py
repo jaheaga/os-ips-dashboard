@@ -47,6 +47,7 @@ from lib.isolation import (
     refresh_lan_prefixes, reconcile_table,
 )
 from lib.exemptions import migrate_legacy_suppress
+from lib.suricata import retry_pending_reload
 from lib import db
 from lib.eve_parser import _find_rotated_logs
 
@@ -107,6 +108,7 @@ def monitor():
         _reinstall_rules()
     last_reconcile = time.time()
     last_cleanup = time.time()
+    last_reload_retry = 0
 
     while True:
         if not os.path.exists(EVE_LOG):
@@ -134,6 +136,10 @@ def monitor():
                         break
 
                     now = time.time()
+                    if now - last_reload_retry > 10:
+                        last_reload_retry = now
+                        if retry_pending_reload():
+                            _log.info("Queued Suricata rule reload sent")
                     if now - last_reconcile > 60:
                         refresh_lan_prefixes()
                         reconcile_table()

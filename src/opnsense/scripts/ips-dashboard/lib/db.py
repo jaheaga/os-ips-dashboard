@@ -49,6 +49,21 @@ CREATE TABLE IF NOT EXISTS ingest_state (
 """
 
 
+
+# Events from our own category/domain rules (blocklists, per-network lists,
+# app-detect). Everything else is a threat signature (ET Open, abuse.ch, ...).
+CATEGORY_SID_SQL = "(sid BETWEEN 8800000 AND 9999999 OR sid BETWEEN 51000000 AND 51099999)"
+
+
+def _kind_severity_clauses(kind, severity, clauses, params):
+    if kind == "category":
+        clauses.append(CATEGORY_SID_SQL)
+    elif kind == "threat":
+        clauses.append("NOT " + CATEGORY_SID_SQL)
+    if severity:
+        clauses.append("severity BETWEEN 1 AND ?")
+        params.append(int(severity))
+
 def _connect(readonly=False):
     if readonly:
         uri = f"file:{DB_PATH}?mode=ro"
@@ -198,7 +213,9 @@ def query_summary(since, until=None, filter_ip=None, period="today"):
             SUM(CASE WHEN action != 'blocked' THEN 1 ELSE 0 END) AS total_alerts,
             SUM(CASE WHEN action = 'blocked' THEN 1 ELSE 0 END) AS total_drops,
             COUNT(DISTINCT CASE WHEN sid != 0 THEN sid END) AS unique_sids,
-            COUNT(DISTINCT CASE WHEN domain != '' THEN domain END) AS unique_domains
+            COUNT(DISTINCT CASE WHEN domain != '' THEN domain END) AS unique_domains,
+            SUM(CASE WHEN NOT {CATEGORY_SID_SQL} THEN 1 ELSE 0 END) AS threat_events,
+            SUM(CASE WHEN NOT {CATEGORY_SID_SQL} AND action = 'blocked' THEN 1 ELSE 0 END) AS threats_blocked
         FROM events {where}
     """, params).fetchone()
 
@@ -250,6 +267,8 @@ def query_summary(since, until=None, filter_ip=None, period="today"):
         "total_events": row[0] or 0,
         "unique_sids": row[3] or 0,
         "unique_domains": row[4] or 0,
+        "threat_events": row[5] or 0,
+        "threats_blocked": row[6] or 0,
         "top_domains": [
             {"domain": d, "count": c, "last_seen": ls} for d, c, ls in top_domains
         ],
@@ -421,7 +440,7 @@ def query_report_data(since, until, config):
 
 def query_investigate(q=None, ip=None, category=None, sid=None,
                       since=None, until=None, action=None,
-                      page=1, per_page=50):
+                      page=1, per_page=50, kind=None, severity=None):
     conn = _connect(readonly=True)
     clauses = []
     params = []
@@ -450,6 +469,7 @@ def query_investigate(q=None, ip=None, category=None, sid=None,
         else:
             clauses.append("action = ?")
             params.append(action)
+    _kind_severity_clauses(kind, severity, clauses, params)
 
     where = "WHERE " + " AND ".join(clauses) if clauses else ""
     offset = (page - 1) * per_page
@@ -535,7 +555,8 @@ def query_device_summary(ip, since=None, until=None):
 
 
 def query_export(q=None, ip=None, category=None, sid=None,
-                 since=None, until=None, action=None, limit=100000):
+                 since=None, until=None, action=None, limit=100000,
+                 kind=None, severity=None):
     conn = _connect(readonly=True)
     clauses = []
     params = []
@@ -564,6 +585,7 @@ def query_export(q=None, ip=None, category=None, sid=None,
         else:
             clauses.append("action = ?")
             params.append(action)
+    _kind_severity_clauses(kind, severity, clauses, params)
 
     where = "WHERE " + " AND ".join(clauses) if clauses else ""
 
