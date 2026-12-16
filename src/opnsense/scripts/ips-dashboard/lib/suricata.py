@@ -419,6 +419,9 @@ def generate_rules(state):
         unique_skipped = sorted(set(skipped_nets))
         print(f"WARNING: policies skipped for {len(unique_skipped)} networks missing from site-config: {', '.join(unique_skipped)}")
     print(f"Generated {RULES_FILE} with {active} active categories")
+    # Copy staging -> opnsense.rules/ (what Suricata actually loads). Without
+    # this, a reload after enable/disable picked up the old rules file.
+    run_install_rules()
 
 
 def run_install_rules():
@@ -532,19 +535,58 @@ def _socket_command(cmd):
     return _json.loads(result.stdout.strip())
 
 
+RELOAD_PENDING = os.path.join(RULES_DIR, ".reload-pending")
+
+
+def _socket_reload():
+    """Ask Suricata for a non-blocking rule reload. True if accepted.
+
+    Suricata answers NOK while a previous reload is still running; the
+    request is then simply lost, so callers must retry."""
+    resp = _socket_command("ruleset-reload-nonblocking")
+    return resp.get("return") == "OK"
+
+
 def reload_suricata():
     if os.path.exists(SURICATA_SOCKET):
         try:
-            resp = _socket_command("ruleset-reload-nonblocking")
-            status = resp.get("return", resp.get("message", "unknown"))
-            print(f"Suricata rule reload triggered via socket ({status})")
+            if _socket_reload():
+                print("Suricata rule reload triggered via socket (OK)")
+                _clear_reload_pending()
+            else:
+                # A reload is already running. Leave a marker: the auto_isolate
+                # daemon retries until Suricata accepts (retry_pending_reload).
+                with open(RELOAD_PENDING, "w") as f:
+                    f.write(datetime.now().isoformat())
+                print("Suricata is busy reloading; reload queued and will be retried automatically")
             return
         except Exception as e:
             print(f"Warning: socket reload failed ({e}), falling back to SIGUSR2")
     try:
-        out = subprocess.check_output(["pgrep", "suricata"]).decode().strip().split("\n")
+        out = subprocess.check_output(["pgrep", "-x", "suricata"]).decode().strip().split("\n")
         pid = int(out[0])
         os.kill(pid, signal.SIGUSR2)
+        _clear_reload_pending()
         print("Suricata rule reload triggered via SIGUSR2 (takes 60-120s for large datasets)")
     except Exception as e:
         print(f"Warning: could not reload Suricata: {e}")
+
+
+def _clear_reload_pending():
+    try:
+        os.remove(RELOAD_PENDING)
+    except OSError:
+        pass
+
+
+def retry_pending_reload():
+    """Called periodically by the auto_isolate daemon. Returns True if a queued reload was sent."""
+    if not os.path.exists(RELOAD_PENDING) or not os.path.exists(SURICATA_SOCKET):
+        return False
+    try:
+        if _socket_reload():
+            _clear_reload_pending()
+            return True
+    except Exception:
+        pass
+    return False
