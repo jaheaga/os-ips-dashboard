@@ -67,6 +67,9 @@ body { font-family: var(--font-body); background: var(--bg); color: var(--text);
 .btn-sm { padding: 5px 14px; font-size: 12px; }
 .btn-ghost { background: var(--bg); border-color: var(--border); color: var(--text); }
 .btn-ghost:hover { background: #EEE; }
+.sev { display:inline-block; min-width:18px; text-align:center; border-radius:4px; font-weight:600; font-size:11px; padding:1px 4px; }
+.sev1 { background: var(--red-bg); color: var(--red-text); }
+.sev2 { background: var(--amber-bg); color: var(--amber-text); }
 .btn-export { background: #fff; border-color: var(--green); color: var(--green); }
 .btn-export:hover { background: var(--green); color: #fff; }
 .btn-ghost-green { background: #fff; border-color: var(--green); color: var(--green); }
@@ -184,6 +187,17 @@ tbody tr:hover { background: rgba(32,52,107,0.02); }
         <button class="btn btn-secondary" id="btnRefresh" onclick="doSearch(currentPage)" title="Refresh current results">&#x21bb; Refresh</button>
     </div>
     <div class="search-row">
+        <select class="filter-select" id="filterType" title="Event type">
+            <option value="">All Events</option>
+            <option value="threat">Threat signatures</option>
+            <option value="category">Category blocks</option>
+        </select>
+        <select class="filter-select" id="filterSeverity" title="Severity">
+            <option value="">Any Severity</option>
+            <option value="1">Critical (1)</option>
+            <option value="2">High+ (1-2)</option>
+            <option value="3">Medium+ (1-3)</option>
+        </select>
         <select class="filter-select" id="filterAction">
             <option value="">All Actions</option>
             <option value="blocked">Blocked</option>
@@ -226,13 +240,14 @@ tbody tr:hover { background: rgba(32,52,107,0.02); }
             <th>Domain</th>
             <th>Signature</th>
             <th>SID</th>
+            <th>Sev</th>
             <th>Category</th>
             <th>Action</th>
             <th><span class="sr-only">Actions</span></th>
         </tr>
     </thead>
     <tbody id="resultsTable">
-        <tr><td colspan="9" class="empty-state">Enter a search or adjust filters to find events.</td></tr>
+        <tr><td colspan="10" class="empty-state">Enter a search or adjust filters to find events.</td></tr>
     </tbody>
 </table>
 
@@ -301,6 +316,8 @@ function buildParams(page) {
     let q = document.getElementById('searchQ').value.trim();
     let ip = document.getElementById('searchIp').value.trim();
     let action = document.getElementById('filterAction').value;
+    let type = document.getElementById('filterType').value;
+    let severity = document.getElementById('filterSeverity').value;
     let sid = document.getElementById('filterSid').value.trim();
     let perPage = document.getElementById('perPage').value;
     let times = getSinceUntil();
@@ -308,6 +325,8 @@ function buildParams(page) {
     if (q) p.set('q', q);
     if (ip) p.set('ip', ip);
     if (action) p.set('action', action);
+    if (type) p.set('type', type);
+    if (severity) p.set('severity', severity);
     if (sid) p.set('sid', sid);
     if (times.since) p.set('since', times.since);
     if (times.until) p.set('until', times.until);
@@ -341,17 +360,18 @@ function doSearch(page) {
                 + '<td class="mono domain-cell" title="' + esc(e.domain) + '">' + esc(e.domain) + '</td>'
                 + '<td class="sig-cell" title="' + esc(e.signature) + '">' + esc(e.signature) + '</td>'
                 + '<td class="mono">' + (e.sid || '') + '</td>'
+                + '<td class="mono">' + (e.severity ? '<span class="sev sev' + esc(e.severity) + '">' + esc(e.severity) + '</span>' : '') + '</td>'
                 + '<td class="cat-cell">' + esc(e.category) + '</td>'
                 + '<td><span class="' + actionCls + '">' + esc(actionLabel) + '</span></td>'
                 + '<td>' + allowBtn + '</td>'
                 + '</tr>';
         });
-        document.getElementById('resultsTable').innerHTML = h || '<tr><td colspan="9" class="empty-state">No events match your search.</td></tr>';
+        document.getElementById('resultsTable').innerHTML = h || '<tr><td colspan="10" class="empty-state">No events match your search.</td></tr>';
 
         renderPagination(d.page || 1, d.pages || 1, d.total || 0);
     })
     .catch(e => {
-        document.getElementById('resultsTable').innerHTML = '<tr><td colspan="9" class="empty-state" style="color:var(--red)">Error loading results: ' + esc(e.message) + '</td></tr>';
+        document.getElementById('resultsTable').innerHTML = '<tr><td colspan="10" class="empty-state" style="color:var(--red)">Error loading results: ' + esc(e.message) + '</td></tr>';
     });
 }
 
@@ -378,12 +398,14 @@ function clearFilters() {
     document.getElementById('searchQ').value = '';
     document.getElementById('searchIp').value = '';
     document.getElementById('filterAction').value = '';
+    document.getElementById('filterType').value = '';
+    document.getElementById('filterSeverity').value = '';
     document.getElementById('filterSid').value = '';
     document.getElementById('filterPeriod').value = '24h';
     document.getElementById('filterSince').value = '';
     document.getElementById('filterUntil').value = '';
     updatePeriod();
-    document.getElementById('resultsTable').innerHTML = '<tr><td colspan="9" class="empty-state">Enter a search or adjust filters to find events.</td></tr>';
+    document.getElementById('resultsTable').innerHTML = '<tr><td colspan="10" class="empty-state">Enter a search or adjust filters to find events.</td></tr>';
     document.getElementById('resultCount').textContent = '-';
     document.getElementById('resultTime').textContent = '';
     document.getElementById('pagination').innerHTML = '';
@@ -469,6 +491,8 @@ function allowDomain(domain) {
 (function applyUrlParams() {
     let p = new URLSearchParams(window.location.search);
     if (p.has('action')) document.getElementById('filterAction').value = p.get('action');
+    if (p.has('type')) document.getElementById('filterType').value = p.get('type');
+    if (p.has('severity')) document.getElementById('filterSeverity').value = p.get('severity');
     if (p.has('q')) document.getElementById('searchQ').value = p.get('q');
     if (p.has('ip')) document.getElementById('searchIp').value = p.get('ip');
     if (p.has('sid')) document.getElementById('filterSid').value = p.get('sid');

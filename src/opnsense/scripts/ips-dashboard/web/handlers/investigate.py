@@ -24,6 +24,12 @@ def _parse_filters(params):
     action = params.get("action", [None])[0]
     since = params.get("since", [None])[0]
     until = params.get("until", [None])[0]
+    kind = params.get("type", [None])[0]
+    severity = params.get("severity", [None])[0]
+    if kind not in ("category", "threat"):
+        kind = None
+    if severity not in ("1", "2", "3"):
+        severity = None
 
     if not since:
         since = (datetime.now() - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%S")
@@ -31,6 +37,7 @@ def _parse_filters(params):
     return {
         "q": q, "ip": ip, "category": category, "sid": sid,
         "action": action, "since": since, "until": until,
+        "kind": kind, "severity": severity,
     }
 
 
@@ -61,6 +68,7 @@ def _get_api_activity(handler, params):
         since=filters["since"], until=filters["until"],
         action=filters["action"],
         page=page, per_page=per_page,
+        kind=filters["kind"], severity=filters["severity"],
     )
     handler.respond_json(result)
 
@@ -83,6 +91,7 @@ def _get_api_activity_export(handler, params):
         category=filters["category"], sid=filters["sid"],
         since=filters["since"], until=filters["until"],
         action=filters["action"],
+        kind=filters["kind"], severity=filters["severity"],
     )
 
     buf = io.StringIO()
