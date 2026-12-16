@@ -558,6 +558,13 @@ tbody tr:hover { background: rgba(32, 52, 107, 0.02); }
     </div>
     <table style="margin-top:8px"><thead><tr><th>IP</th><th>Action</th><th>Reason</th><th>Time</th></tr></thead>
     <tbody id="isolationHistory"></tbody></table>
+
+    <div style="margin-top:24px">
+        <h3>Isolation Exemptions</h3>
+        <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px">Alerts matching these entries are still logged and still blocked by the IPS, but never auto-isolate the device. The firewall's own addresses are always exempt.</p>
+    </div>
+    <table style="margin-top:8px"><thead><tr><th>Applies to</th><th>Device</th><th>SID</th><th>Note</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody id="exemptionsTable"></tbody></table>
 </div>
 
 </div>
@@ -900,7 +907,9 @@ function loadIsolation() {
         let h = '';
         (d.isolated||[]).forEach(item => {
             h += '<tr><td class="mono">'+esc(item.ip)+'</td><td>'+esc(item.reason)+'</td><td>'+esc(item.sid)+'</td><td>'+esc(item.timestamp)+'</td>';
-            h += '<td><button class="btn btn-sm btn-ghost-green" onclick="releaseIp(\''+esc(item.ip)+'\')">Release</button></td></tr>';
+            h += '<td style="white-space:nowrap"><button class="btn btn-sm btn-ghost-green" onclick="releaseIp(\''+esc(item.ip)+'\')">Release</button> ';
+            h += '<button class="btn btn-sm btn-ghost-amber" title="Release, and do not isolate this device again for this signature" onclick="releaseIp(\''+esc(item.ip)+'\',\'ip_sid\')">Release &amp; exempt device</button> ';
+            h += '<button class="btn btn-sm btn-ghost" title="Release, and never isolate any device for this signature" onclick="releaseIp(\''+esc(item.ip)+'\',\'sid\')">Release &amp; exempt SID</button></td></tr>';
         });
         document.getElementById('isolatedTable').innerHTML = h || '<tr><td colspan="5" style="text-align:center;color:var(--green);padding:24px">No devices currently isolated</td></tr>';
         let hh = '';
@@ -910,11 +919,34 @@ function loadIsolation() {
         });
         document.getElementById('isolationHistory').innerHTML = hh || '<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:24px">No isolation history</td></tr>';
     });
+    loadExemptions();
 }
-function releaseIp(ip) {
-    if (!confirm('Release '+ip+' from isolation? This will restore network access.')) return;
-    fetch('api/isolation/release', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ip:ip})})
+function releaseIp(ip, exempt) {
+    let q = 'Release '+ip+' from isolation? This will restore network access.';
+    if (exempt === 'ip_sid') q += '\n\nThis signature will no longer isolate this device.';
+    if (exempt === 'sid') q += '\n\nThis signature will no longer isolate ANY device.';
+    if (!confirm(q)) return;
+    fetch('api/isolation/release', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ip:ip, exempt:exempt||''})})
     .then(r=>r.json()).then(d => { showToast(d.msg || 'Released'); loadIsolation(); }).catch(e => showError('Error: ' + e.message));
+}
+function loadExemptions() {
+    fetch('api/isolation/exemptions').then(r=>r.json()).then(d => {
+        let ex = d.exemptions || {}, h = '';
+        const row = (scope, label, ip, sid, note) => {
+            let args = "'"+scope+"',"+(ip ? "'"+esc(ip)+"'" : 'null')+","+(sid ? sid : 'null');
+            return '<tr><td>'+label+'</td><td class="mono">'+(ip ? esc(ip) : '<span style="color:var(--text-dim)">all devices</span>')+'</td><td class="mono">'+(sid ? esc(sid) : '<span style="color:var(--text-dim)">any</span>')+'</td><td>'+esc(note||'')+'</td>'
+                 + '<td><button class="btn btn-sm btn-ghost-red" onclick="removeExemption('+args+')">Remove</button></td></tr>';
+        };
+        (ex.ip_sids||[]).forEach(e => { h += row('ip_sid', 'Device + signature', e.ip, e.sid, e.note); });
+        (ex.sids||[]).forEach(e => { h += row('sid', 'Signature', null, e.sid, e.note); });
+        (ex.ips||[]).forEach(e => { h += row('ip', 'Device (never isolate)', e.ip, null, e.note); });
+        document.getElementById('exemptionsTable').innerHTML = h || '<tr><td colspan="5" style="text-align:center;color:var(--text-dim);padding:24px">No exemptions</td></tr>';
+    });
+}
+function removeExemption(scope, ip, sid) {
+    if (!confirm('Remove this exemption? Matching alerts will be able to isolate devices again.')) return;
+    fetch('api/isolation/exemptions/remove', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({scope:scope, ip:ip, sid:sid})})
+    .then(r=>r.json()).then(d => { showToast(d.msg || 'Removed'); loadExemptions(); }).catch(e => showError('Error: ' + e.message));
 }
 
 // Clock

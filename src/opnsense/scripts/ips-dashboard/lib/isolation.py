@@ -4,6 +4,7 @@ Isolate/release IPs via pf table, track state and history,
 send alert emails.
 """
 
+import ipaddress
 import json
 import logging
 import os
@@ -21,30 +22,92 @@ ISOLATED_FILE = "/var/run/isolated_hosts.json"
 ISOLATION_HISTORY_FILE = "/var/log/isolation_history.json"
 PF_TABLE = "ipsdashboard_isolated"
 
-_lan_prefixes = None
+_lan_networks = None
+_firewall_ips = None
 
 
-def _load_lan_prefixes():
+def _load_lan_networks():
+    """Internal networks from site-config as ip_network objects.
+
+    Uses the real CIDRs (subnets_by_prefix, lan_subnet) instead of string
+    prefixes, so non-/24 networks such as a Tailscale /10 match correctly.
+    """
     cfg = load_site_config(cached=True)
-    prefixes = cfg.get("lan_prefixes", [])
-    return tuple(prefixes) if prefixes else ("192.168.1.",)
+    cidrs = list(cfg.get("subnets_by_prefix", {}).values())
+    if cfg.get("lan_subnet"):
+        cidrs.append(cfg["lan_subnet"])
+    nets = set()
+    for c in cidrs:
+        try:
+            nets.add(ipaddress.ip_network(c, strict=False))
+        except ValueError:
+            log.warning("Ignoring invalid subnet in site-config: %r", c)
+    if not nets:
+        # Legacy site-config without CIDRs: fall back to prefix strings
+        for p in cfg.get("lan_prefixes", []):
+            parts = [x for x in p.split(".") if x]
+            if len(parts) == 3:
+                nets.add(ipaddress.ip_network(".".join(parts) + ".0/24"))
+    return tuple(nets)
 
 
-def get_lan_prefixes():
-    global _lan_prefixes
-    if _lan_prefixes is None:
-        _lan_prefixes = _load_lan_prefixes()
-    return _lan_prefixes
+def _load_firewall_ips():
+    """All IPv4 addresses configured on the firewall's own interfaces."""
+    ips = set()
+    try:
+        out = subprocess.run(["ifconfig", "-a"], capture_output=True, text=True, timeout=10).stdout
+        for line in out.splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and parts[0] == "inet":
+                ips.add(parts[1])
+    except (OSError, subprocess.SubprocessError) as e:
+        log.warning("Could not list firewall interface IPs: %s", e)
+    cfg = load_site_config(cached=True)
+    if cfg.get("lan_ip"):
+        ips.add(cfg["lan_ip"])
+    return frozenset(ips)
+
+
+def get_lan_networks():
+    global _lan_networks
+    if _lan_networks is None:
+        _lan_networks = _load_lan_networks()
+    return _lan_networks
+
+
+def get_firewall_ips():
+    global _firewall_ips
+    if _firewall_ips is None:
+        _firewall_ips = _load_firewall_ips()
+    return _firewall_ips
 
 
 def refresh_lan_prefixes():
-    global _lan_prefixes
+    """Reload internal networks and firewall IPs (site-config or interfaces changed)."""
+    global _lan_networks, _firewall_ips
     invalidate_site_config_cache()
-    _lan_prefixes = _load_lan_prefixes()
+    _lan_networks = _load_lan_networks()
+    _firewall_ips = _load_firewall_ips()
 
 
 def is_lan_ip(ip):
-    return any(ip.startswith(p) for p in get_lan_prefixes())
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return any(addr in n for n in get_lan_networks())
+
+
+def is_firewall_ip(ip):
+    return ip in get_firewall_ips()
+
+
+def may_isolate(ip, sid):
+    """True if an alert from ip/sid is allowed to trigger auto-isolation."""
+    from lib.exemptions import is_exempt
+    if not is_lan_ip(ip) or is_firewall_ip(ip):
+        return False
+    return not is_exempt(ip, sid)
 
 
 def load_isolated():
@@ -108,6 +171,9 @@ def send_alert_email(ip, reason, sid):
 
 
 def isolate_ip(ip, reason, sid):
+    if is_firewall_ip(ip):
+        log.warning("Refusing to isolate firewall's own address %s (SID %s)", ip, sid)
+        return False
     isolated = load_isolated()
     if ip in isolated:
         return False

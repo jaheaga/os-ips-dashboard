@@ -46,6 +46,9 @@ from web.handlers.reports import (
 from web.handlers.isolation import (
     _get_isolation_status,
     _post_isolation_release,
+    _get_isolation_exemptions,
+    _post_isolation_exemption_add,
+    _post_isolation_exemption_remove,
 )
 from web.handlers.category_sources import (
     _get_api_category_sources,
@@ -73,6 +76,7 @@ ROUTES_GET = {
     "/api/allowlist": _get_api_allowlist,
     "/api/blocklist": _get_api_blocklist,
     "/api/isolation/status": _get_isolation_status,
+    "/api/isolation/exemptions": _get_isolation_exemptions,
     "/api/vlan-policies": _get_vlan_policies,
     "/api/vlan-blocklist": _get_vlan_blocklist,
     "/api/vlan-allowlist": _get_vlan_allowlist,
@@ -96,6 +100,8 @@ ROUTES_POST = {
     "/api/suppress": _post_suppress,
     "/api/categories/toggle": _post_categories_toggle,
     "/api/isolation/release": _post_isolation_release,
+    "/api/isolation/exemptions/add": _post_isolation_exemption_add,
+    "/api/isolation/exemptions/remove": _post_isolation_exemption_remove,
     "/api/vlan-policy/set": _post_vlan_policy_set,
     "/api/vlan-blocklist/add": _post_vlan_blocklist_modify,
     "/api/vlan-blocklist/remove": _post_vlan_blocklist_modify,
