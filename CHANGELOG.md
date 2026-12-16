@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0 (2026-12-16)
+
+### Fixes
+- Enabling or disabling a category in the dashboard now takes effect right
+  away (before, it waited for the next nightly rule update). A reload
+  requested while Suricata is still reloading is queued and retried.
+
+### Features
+- Setup recommends LAN, VPN (WireGuard/Tailscale/OpenVPN) and VLANs whose
+  parent NIC isn't inspected; VLANs on an inspected parent are shown as covered.
+- Activity: Type (threat signatures / category blocks) and Severity filters,
+  severity column. Dashboard: "Threat Signatures" card.
+
 ## 1.1.0 (2026-12-16)
 
 ### Security

@@ -1,5 +1,5 @@
 PLUGIN_NAME=		ips-dashboard
-PLUGIN_VERSION=		1.1
+PLUGIN_VERSION=		1.2
 PLUGIN_REVISION=	0
 PLUGIN_COMMENT=		IPS Dashboard - Suricata domain blocking, per-network policies, real-time monitoring
 PLUGIN_MAINTAINER=	jaheaga@users.noreply.github.com
