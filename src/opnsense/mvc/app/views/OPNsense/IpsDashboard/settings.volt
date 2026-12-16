@@ -5,4 +5,4 @@
         border: none;
     }
 </style>
-<iframe id="ipsd-settings-frame" src="/ipsdashboard/settings"></iframe>
+<iframe id="ipsd-settings-frame" src="/api/ipsdashboard/proxy/settings"></iframe>

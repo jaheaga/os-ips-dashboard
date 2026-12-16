@@ -26,22 +26,18 @@ for old in suricata-dashboard.py suricata-categories.py suricata_reports.py \
     rm -f "$SCRIPTS/$old"
 done
 rm -rf "$SCRIPTS/__pycache__"
-# Background configctl calls — pkg segfaults on some systems when
-# configd-dependent commands run synchronously in post-install
-(
-    exec >> /var/log/ipsdashboard-install.log 2>&1
-    echo "=== $(date) POST_INSTALL ==="
-    sleep 2
-    configctl webgui restart
-    configctl ipsdashboard start
-    # Regenerate rules on upgrade if categories exist
-    if [ -f /usr/local/etc/suricata/opnsense.rules/categories.json ]; then
-        configctl ipsdashboard regenerate
-    fi
-    # Backfill existing eve.json events into SQLite on first install/upgrade
-    if [ ! -f /var/db/ips-dashboard/events.db ] || [ "$(sqlite3 /var/db/ips-dashboard/events.db 'SELECT COUNT(*) FROM events' 2>/dev/null)" = "0" ]; then
-        echo "Backfilling events from eve.json into SQLite..."
-        /usr/local/bin/python3 /usr/local/opnsense/scripts/ips-dashboard/daemons/auto_isolate.py --backfill 2>&1 || true
-    fi
-    echo "=== $(date) POST_INSTALL complete ==="
-) &
+# Migration: remove files from old rules-fix approach
+rm -f /usr/local/etc/suricata/opnsense.rules/custom-categories.rules
+rm -f /usr/local/etc/cron.d/suricata-categories-watchdog
+rm -f /usr/local/etc/suricata/opnsense.rules/.reload-pending
+rm -f /usr/local/etc/suricata/conf.d/unix-command.yaml
+# Since 1.1 the dashboard is served only via the authenticated API proxy; drop the old
+# unauthenticated lighttpd passthrough (may also exist from manual deploys)
+rm -f /usr/local/etc/lighttpd_webgui/conf.d/ipsdashboard-proxy.conf
+# New ACL pattern (api/ipsdashboard/*) must not be masked by a stale cache
+rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /var/lib/php/tmp/opnsense_acl_cache.json
+# Follow-up work (template reload, webgui restart, service start, rule
+# regeneration, event backfill) runs fully detached: configd-dependent
+# commands inside the pkg script can crash pkg, and a plain background
+# subshell was getting killed part-way through on upgrades.
+/usr/sbin/daemon -f -o /var/log/ipsdashboard-install.log /bin/sh /usr/local/opnsense/scripts/ips-dashboard/post-install-tasks.sh

@@ -4,6 +4,7 @@ Reads OPNsense config.xml to discover VLANs, VPNs, and LAN,
 then syncs the result to site-config.json.
 """
 
+import ipaddress
 import json
 import subprocess
 import xml.etree.ElementTree as ET
@@ -34,6 +35,19 @@ def _read_live_ip(if_name):
     except Exception:
         pass
     return "", ""
+
+
+TAILSCALE_RANGE = ipaddress.ip_network("100.64.0.0/10")
+
+
+def _p2p_network(if_name, ip):
+    """Prefix length to use for a /31 or /32 VPN interface address."""
+    try:
+        if "tailscale" in if_name and ipaddress.ip_address(ip) in TAILSCALE_RANGE:
+            return "10", 10
+    except ValueError:
+        pass
+    return "24", 24
 
 
 def discover_networks():
@@ -68,8 +82,11 @@ def discover_networks():
                 subnet = "24"
                 subnet_int = 24
             if subnet_int >= 31:
-                subnet = "24"
-                subnet_int = 24
+                # Point-to-point VPN address. Tailscale hands every node a /32
+                # out of 100.64.0.0/10 (CGNAT); use the whole tailnet range so
+                # exit-node clients get policies and isolation. Other p2p VPNs
+                # keep the historical /24 approximation.
+                subnet, subnet_int = _p2p_network(if_name, ip)
             ip_int = sum(int(p) << (24 - 8 * i) for i, p in enumerate(parts))
             mask = (0xFFFFFFFF << (32 - int(subnet))) & 0xFFFFFFFF
             net_int = ip_int & mask

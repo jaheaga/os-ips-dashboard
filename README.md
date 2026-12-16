@@ -8,7 +8,7 @@ This project started as a collection of shell scripts to automate what I was alr
 
 - **Category blocking** -- Hagezi/BlocklistProject domain lists converted to Suricata datasets (TLS SNI + HTTP Host + QUIC SNI)
 - **Per-network policies** -- exempt specific VLANs/VPNs from categories, whitelist-only mode, per-network allowlists/blocklists
-- **Auto-isolation** -- monitors eve.json for severity-1 alerts from LAN IPs, blocks via pf table, sends email alerts
+- **Auto-isolation** -- monitors eve.json for severity-1 alerts from internal hosts, blocks via pf table, sends email alerts; per-signature / per-device exemptions for false positives; survives reboots
 - **Web dashboard** -- real-time event summary, category toggles, allowlist/blocklist management, per-network policy configuration
 - **SQLite event database** -- events stored in SQLite for fast queries, retention management, and CSV export
 - **Reports** -- scheduled HTML email reports with charts (daily/weekly/monthly), SMTP configuration UI
@@ -27,10 +27,10 @@ This project started as a collection of shell scripts to automate what I was alr
 
 ```sh
 # Download the latest release
-fetch https://github.com/jaheaga/os-ips-dashboard/releases/latest/download/os-ips-dashboard-1.0.pkg
+fetch https://github.com/jaheaga/os-ips-dashboard/releases/latest/download/os-ips-dashboard-devel-1.1.pkg
 
 # Install
-pkg add os-ips-dashboard-1.0.pkg
+pkg add os-ips-dashboard-devel-1.1.pkg
 
 # Open the dashboard
 # Navigate to Services > IPS Dashboard in the OPNsense menu
@@ -99,7 +99,7 @@ src/opnsense/scripts/ips-dashboard/
 
 ### Key Design Decisions
 
-- **Iframe approach** -- the dashboard runs as a standalone HTTP server proxied through lighttpd; this is the same pattern used by other OPNsense plugins (e.g. Zenarmor)
+- **Iframe behind the OPNsense login** -- the dashboard is a local Python service (127.0.0.1:5637) reached only through an OPNsense API controller (`/api/ipsdashboard/proxy/`), so the normal OPNsense session, the "Services: IPS Dashboard" privilege, CSRF protection and API keys all apply. The service rejects requests that don't carry a per-install shared secret.
 - **SQLite with WAL** -- events are stored in SQLite for fast queries; WAL mode allows concurrent reads during writes
 - **No external dependencies** -- all Python code uses stdlib only; no pip packages required
 - **Atomic config writes** -- all config.xml modifications use temp file + `os.rename` to prevent corruption

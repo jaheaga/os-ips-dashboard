@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.1.0 (2026-12-16)
+
+### Security
+- The dashboard is only reachable through the OPNsense login. The old
+  `/ipsdashboard/` web server passthrough did not check authentication
+  and is removed on upgrade. The local service now requires a shared secret.
+
+### Features
+- Isolation exemptions (Dashboard > Isolation): don't isolate a device,
+  a signature, or a device + signature; "Release & exempt" buttons.
+- Tailscale networks are recognized as 100.64.0.0/10, so exit-node
+  clients get per-network policies and isolation.
+
+### Fixes
+- Isolated hosts stay isolated after a reboot.
+- The firewall's own addresses are never isolated.
+- Suricata settings moved to `conf.d/ipsdashboard.yaml` (no more editing
+  suricata.yaml in place); a health check restarts Suricata if a nightly
+  rule update breaks that file.
+- Two copies of the dashboard service could fight over the port and fill
+  the log; start/stop now clean up stray supervisors. Logs are rotated.
+- Starting the service no longer rewrites config.xml and keeps your edits
+  to the plugin's cron jobs.
+- Upgrades no longer crash pkg when helper files were copied by hand, and
+  the post-install steps (rule regeneration, event backfill) always finish.
+
 ## 1.0.0 (2026-07-22)
 
 Initial open-source release.

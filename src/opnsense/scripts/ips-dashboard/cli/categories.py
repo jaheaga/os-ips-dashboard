@@ -27,7 +27,7 @@ from lib.config import (
 )
 from lib.suricata import (
     CATEGORIES, download_list,
-    generate_rules, reload_suricata,
+    generate_rules, run_install_rules, reload_suricata,
     rebuild_allowlist, rebuild_blocklist, rebuild_global_allowlist,
     rebuild_all_allowlists, regenerate_lock,
 )
@@ -67,6 +67,7 @@ def cmd_update():
         save_categories_state(state)
         rebuild_all_allowlists()
         generate_rules(state)
+        run_install_rules()
         reload_suricata()
     if failures:
         print(f"Done with {len(failures)} failed downloads: {', '.join(failures)}")
@@ -258,6 +259,7 @@ def cmd_regenerate():
         state = load_categories_state() or _default_categories_state()
         rebuild_all_allowlists()
         generate_rules(state)
+        run_install_rules()
         reload_suricata()
     print("Done.")
 
@@ -268,6 +270,7 @@ def cmd_rebuild_allowlist(net_key):
         rebuild_blocklist(net_key)
         state = load_categories_state() or _default_categories_state()
         generate_rules(state)
+        run_install_rules()
         reload_suricata()
 
 

@@ -226,13 +226,8 @@ def setup_ids(force=False):
     subprocess.run(["service", "configd", "restart"], capture_output=True)
     time.sleep(2)
 
-    # Enable Suricata unix socket for instant dataset operations
     confd = "/usr/local/etc/suricata/conf.d"
     os.makedirs(confd, exist_ok=True)
-    socket_conf = os.path.join(confd, "unix-command.yaml")
-    if not os.path.exists(socket_conf):
-        with open(socket_conf, "w") as f:
-            f.write("unix-command:\n  enabled: yes\n  filename: /var/run/suricata-command.socket\n")
 
     try:
         result = subprocess.run(["configctl", "ids", "update"], capture_output=True, text=True, timeout=600)
@@ -242,18 +237,6 @@ def setup_ids(force=False):
     except subprocess.TimeoutExpired:
         print(json.dumps({"status": "error", "message": "ids update timed out after 600s"}))
         return
-
-    # Ensure unix-command is in suricata.yaml (template may not render conf.d includes)
-    suricata_yaml = "/usr/local/etc/suricata/suricata.yaml"
-    with open(suricata_yaml) as f:
-        yaml_content = f.read()
-    if "unix-command" not in yaml_content:
-        yaml_content = yaml_content.replace(
-            "\ninclude:",
-            "\nunix-command:\n  enabled: yes\n  filename: /var/run/suricata-command.socket\n\ninclude:"
-        )
-        with open(suricata_yaml, "w") as f:
-            f.write(yaml_content)
 
     subprocess.run(["configctl", "ids", "start"], capture_output=True, timeout=120)
 

@@ -24,10 +24,10 @@ from lib.net_helpers import (
 from lib.category_loader import build_categories
 from lib.config import load_site_config, load_vlan_policies, RULES_DIR, invalidate_site_config_cache
 RULES_SOURCE_DIR = "/usr/local/etc/suricata/rules"
-RULES_FILENAME = "custom-categories.rules"
-RULES_FILE = os.path.join(RULES_SOURCE_DIR, RULES_FILENAME)
+RULES_FILE = os.path.join(RULES_SOURCE_DIR, "custom-categories.rules")
 THRESHOLD_FILE = "/usr/local/etc/suricata/threshold.config"
 SURICATA_SOCKET = "/var/run/suricata-command.socket"
+INSTALL_RULES_SCRIPT = "/usr/local/opnsense/scripts/suricata/installRules.py"
 
 SID_BLOCKLIST_BASE = 9100000
 SID_WHITELIST_BASE = 9200000
@@ -413,28 +413,28 @@ def generate_rules(state):
         for name_b, start_b, _ in ranges[i + 1:]:
             assert end_a <= start_b, f"SID range overlap: {name_a} end {end_a} >= {name_b} start {start_b}"
 
-    os.makedirs(RULES_SOURCE_DIR, exist_ok=True)
     _atomic_file_write(RULES_FILE, "\n".join(lines))
     active = sum(1 for c in state if state[c].get('enabled'))
     if skipped_nets:
         unique_skipped = sorted(set(skipped_nets))
         print(f"WARNING: policies skipped for {len(unique_skipped)} networks missing from site-config: {', '.join(unique_skipped)}")
     print(f"Generated {RULES_FILE} with {active} active categories")
-    run_install_rules()
 
 
 def run_install_rules():
-    """Run OPNsense's installRules.py to copy staging -> output and register in installed_rules.yaml."""
-    import sys as _sys
-    script = "/usr/local/opnsense/scripts/suricata/installRules.py"
-    if os.path.exists(script):
-        result = subprocess.run([_sys.executable, script], capture_output=True, timeout=120)
-        if result.returncode == 0:
-            print("installRules.py: rules copied to output dir")
-        else:
-            print(f"WARNING: installRules.py failed: {result.stderr.decode()[:200]}")
+    """Run OPNsense's installRules.py to register our rules file.
+
+    This copies custom-categories.rules from the staging dir into
+    opnsense.rules/ and adds it to installed_rules.yaml automatically.
+    """
+    result = subprocess.run(
+        ["/usr/local/bin/python3", INSTALL_RULES_SCRIPT],
+        capture_output=True, text=True, timeout=60
+    )
+    if result.returncode != 0:
+        print(f"Warning: installRules.py failed: {result.stderr[:200]}")
     else:
-        print(f"WARNING: {script} not found — rules may not persist after OPNsense updates")
+        print("installRules.py completed — rules registered")
 
 
 def rebuild_allowlist(net_key):

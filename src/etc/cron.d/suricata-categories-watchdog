@@ -1,1 +1,0 @@
-*/5 * * * * root test -f /usr/local/etc/suricata/opnsense.rules/custom-categories.rules || { pgrep -x suricata >/dev/null 2>&1 && /usr/local/bin/python3 /usr/local/opnsense/scripts/ips-dashboard/cli/categories.py --regenerate >> /var/log/suricata-categories.log 2>&1; }

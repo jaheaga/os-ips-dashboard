@@ -6,4 +6,4 @@
     }
 </style>
 
-<iframe id="ips-dashboard-frame" src="/ipsdashboard/"></iframe>
+<iframe id="ips-dashboard-frame" src="/api/ipsdashboard/proxy/"></iframe>

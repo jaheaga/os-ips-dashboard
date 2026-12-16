@@ -43,14 +43,24 @@ def _configure_logging():
     root.addHandler(handler)
 from lib.category_loader import get_exclude_sids
 from lib.isolation import (
-    is_lan_ip, load_isolated, isolate_ip, release_ip,
+    may_isolate, load_isolated, isolate_ip, release_ip,
     refresh_lan_prefixes, reconcile_table,
 )
+from lib.exemptions import migrate_legacy_suppress
 from lib import db
 from lib.eve_parser import _find_rotated_logs
 
 EXCLUDE_SIDS = get_exclude_sids()
 _log = logging.getLogger("auto_isolate")
+
+
+def _reinstall_rules():
+    """Drop a removed legacy file from Suricata's installed rule set."""
+    try:
+        from lib.suricata import run_install_rules
+        run_install_rules()
+    except Exception as e:
+        _log.warning("installRules.py after migration failed: %s", e)
 
 
 def _restore_position(f):
@@ -91,6 +101,10 @@ def monitor():
     db.cleanup_drop_events()
     writer = db.EventWriter()
     reconcile_table()
+    migrated = migrate_legacy_suppress()
+    if migrated >= 0:
+        _log.info("Legacy suppress.rules migrated to isolation exemptions (%d SIDs)", migrated)
+        _reinstall_rules()
     last_reconcile = time.time()
     last_cleanup = time.time()
 
@@ -120,7 +134,8 @@ def monitor():
                         break
 
                     now = time.time()
-                    if now - last_reconcile > 300:
+                    if now - last_reconcile > 60:
+                        refresh_lan_prefixes()
                         reconcile_table()
                         last_reconcile = now
                     if now - last_cleanup > 3600:
@@ -146,7 +161,7 @@ def monitor():
                     signature = alert.get("signature", "")
                     src_ip = ev.get("src_ip", "")
 
-                    if severity == 1 and action == "blocked" and is_lan_ip(src_ip) and sid not in EXCLUDE_SIDS:
+                    if severity == 1 and action == "blocked" and sid not in EXCLUDE_SIDS and may_isolate(src_ip, sid):
                         isolate_ip(src_ip, signature, sid)
 
                 except (json.JSONDecodeError, KeyError):

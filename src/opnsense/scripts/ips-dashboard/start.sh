@@ -2,6 +2,8 @@
 # Start IPS Dashboard services
 SCRIPT_DIR=/usr/local/opnsense/scripts/ips-dashboard
 PYTHON=/usr/local/bin/python3
+# daemon -o captures stdout into $LOG; unbuffered so lines land immediately
+export PYTHONUNBUFFERED=1
 LOG=/var/log/ipsdashboard.log
 
 DASHBOARD_PID=/var/run/ipsdashboard-dashboard.pid
@@ -15,30 +17,22 @@ if [ ! -f $DATA_DIR/category-sources.json ]; then
     cp $SCRIPT_DIR/category-sources.json $DATA_DIR/category-sources.json 2>/dev/null
 fi
 
-# Ensure Suricata unix socket is enabled for instant dataset operations
-SURICATA_YAML=/usr/local/etc/suricata/suricata.yaml
-if [ -f $SURICATA_YAML ] && ! grep -q "unix-command" $SURICATA_YAML 2>/dev/null; then
-    sed -i '' '/^include:/i\
-unix-command:\
-  enabled: yes\
-  filename: /var/run/suricata-command.socket\
-' $SURICATA_YAML
+# Ensure conf.d/ipsdashboard.yaml has valid YAML header (nightly template reload can strip it)
+IPSDASHBOARD_YAML=/usr/local/etc/suricata/conf.d/ipsdashboard.yaml
+if [ -f $IPSDASHBOARD_YAML ] && ! head -1 $IPSDASHBOARD_YAML | grep -q "^%YAML"; then
+    TMPF=$(mktemp)
+    printf '%%YAML 1.1\n---\n' > $TMPF
+    cat $IPSDASHBOARD_YAML >> $TMPF
+    mv $TMPF $IPSDASHBOARD_YAML
+    chmod 700 $IPSDASHBOARD_YAML
 fi
 
-# Stop existing daemons via pidfiles, fall back to pkill for first upgrade
-for pidfile in $DASHBOARD_PID $AUTOISOLATE_PID; do
-    if [ -f "$pidfile" ]; then
-        kill $(cat "$pidfile") 2>/dev/null
-        rm -f "$pidfile"
-    fi
-done
-pkill -f "suricata-dashboard\.py" 2>/dev/null
-pkill -f "daemons/dashboard\.py" 2>/dev/null
-pkill -f "auto_isolate\.py" 2>/dev/null
-sleep 1
+# Stop any running instance (including orphaned supervisors)
+/bin/sh $SCRIPT_DIR/stop.sh >/dev/null
 
-daemon -r -R 5 -P $DASHBOARD_PID -o $LOG $PYTHON $SCRIPT_DIR/daemons/dashboard.py
-daemon -r -R 5 -P $AUTOISOLATE_PID -o $LOG $PYTHON $SCRIPT_DIR/daemons/auto_isolate.py
+# -H: reopen the output file on SIGHUP (sent by newsyslog via reopen-logs.sh)
+daemon -r -R 5 -H -P $DASHBOARD_PID -o $LOG $PYTHON $SCRIPT_DIR/daemons/dashboard.py
+daemon -r -R 5 -H -P $AUTOISOLATE_PID -o $LOG $PYTHON $SCRIPT_DIR/daemons/auto_isolate.py
 
 $PYTHON $SCRIPT_DIR/add_crons.py >> $LOG 2>&1
 $PYTHON $SCRIPT_DIR/vlan_manager.py --sync-config >> $LOG 2>&1

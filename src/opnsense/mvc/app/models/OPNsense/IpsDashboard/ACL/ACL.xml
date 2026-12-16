@@ -4,6 +4,7 @@
         <description>Allow access to the IPS Dashboard and Reports</description>
         <patterns>
             <pattern>ui/ipsdashboard/*</pattern>
+            <pattern>api/ipsdashboard/*</pattern>
         </patterns>
     </page-services-ipsdashboard>
 </acl>

@@ -53,17 +53,29 @@ PYEOF
 # Reload cron template so removed jobs are removed from live crontab
 configctl template reload OPNsense/Cron 2>/dev/null
 
-# Remove Suricata unix-command socket config
+# Remove IPS Dashboard Suricata config and rules
+rm -f /usr/local/etc/suricata/conf.d/ipsdashboard.yaml 2>/dev/null
 rm -f /usr/local/etc/suricata/conf.d/unix-command.yaml 2>/dev/null
+rm -f /usr/local/etc/suricata/rules/custom-categories.rules 2>/dev/null
+rm -f /usr/local/etc/suricata/opnsense.rules/custom-categories.rules 2>/dev/null
+rm -f /usr/local/etc/suricata/opnsense.rules/.reload-pending 2>/dev/null
+rm -f /usr/local/etc/cron.d/suricata-categories-watchdog 2>/dev/null
+rm -f /usr/local/etc/cron.d/ipsdashboard-suricata-health 2>/dev/null
 
-# Remove threshold.config reference from suricata.yaml
-sed -i '' '/threshold-file.*threshold.config/d' /usr/local/etc/suricata/suricata.yaml 2>/dev/null
-
-# Remove custom-categories.rules from installed_rules.yaml
-sed -i '' '/custom-categories.rules/d' /usr/local/etc/suricata/installed_rules.yaml 2>/dev/null
+# Regenerate suricata.yaml template (removes conf.d/ipsdashboard.yaml include)
+configctl template reload OPNsense/IDS 2>/dev/null
+# Regenerate installed_rules.yaml without our file and reload
+configctl ids reload 2>/dev/null
 
 # Clear caches
 rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /var/lib/php/tmp/opnsense_acl_cache.json
 
+rm -f /usr/local/etc/lighttpd_webgui/conf.d/ipsdashboard-proxy.conf /var/db/ips-dashboard/proxy.secret
+
 # Restart webgui to remove proxy config
 if [ -f /var/run/lighttpd-webgui.pid ]; then configctl webgui restart; fi
+
+# Python bytecode caches are not package files; remove them so the scripts
+# directory doesn't linger after uninstall (data in /var/db is kept).
+find /usr/local/opnsense/scripts/ips-dashboard -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null
+find /usr/local/opnsense/scripts/ips-dashboard -type d -empty -delete 2>/dev/null
