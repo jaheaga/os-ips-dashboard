@@ -465,7 +465,7 @@ async function saveCategorySources() {
 }
 
 async function downloadUpdateAll() {
-    if (!confirm('Download and update all category blocklists? This may take several minutes.')) return;
+    showCatStatus(true, 'Starting download of all category lists...');
     try {
         const r = await fetch('api/category-sources/update', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
         const d = await r.json();

@@ -1,0 +1,1 @@
+*/5 * * * * root /usr/local/opnsense/scripts/ips-dashboard/check-suricata.sh > /dev/null 2>&1

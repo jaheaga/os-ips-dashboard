@@ -1,6 +1,6 @@
 <model>
     <mount>//OPNsense/IpsDashboard</mount>
-    <description>IPS Dashboard Dashboard</description>
+    <description>IPS Dashboard</description>
     <items>
         <general>
             <Enabled type="BooleanField">

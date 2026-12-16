@@ -1,25 +1,24 @@
 #!/bin/sh
-# Regenerate custom-categories.rules and ensure Suricata config files are correct.
+# Regenerate custom-categories.rules into the staging dir and register via installRules.
 # Runs at boot to restore rules after OPNsense upgrades or IDS reconfigs.
 # Backgrounded to avoid blocking the boot hook chain.
 
 (
-    # Ensure threshold.config is in suricata.yaml (OPNsense regenerates this file)
-    grep -q "threshold-file" /usr/local/etc/suricata/suricata.yaml || \
-        sed -i '' '/reference-config-file/a\
-threshold-file: /usr/local/etc/suricata/threshold.config' /usr/local/etc/suricata/suricata.yaml
-
-    # Ensure custom-categories.rules is in installed_rules.yaml
-    grep -q "custom-categories.rules" /usr/local/etc/suricata/installed_rules.yaml 2>/dev/null || \
-        echo " - custom-categories.rules" >> /usr/local/etc/suricata/installed_rules.yaml
-
-    # Ensure unix-command socket config exists for instant dataset operations
     mkdir -p /usr/local/etc/suricata/conf.d
-    if [ ! -f /usr/local/etc/suricata/conf.d/unix-command.yaml ]; then
-        printf '%%YAML 1.1\n---\nunix-command:\n  enabled: yes\n  filename: /var/run/suricata-command.socket\n' \
-            > /usr/local/etc/suricata/conf.d/unix-command.yaml
+
+    # Ensure ipsdashboard.yaml has valid YAML header
+    IPSDASHBOARD_YAML=/usr/local/etc/suricata/conf.d/ipsdashboard.yaml
+    if [ -f $IPSDASHBOARD_YAML ] && ! head -1 $IPSDASHBOARD_YAML | grep -q "^%YAML"; then
+        TMPF=$(mktemp)
+        printf '%%YAML 1.1\n---\n' > $TMPF
+        cat $IPSDASHBOARD_YAML >> $TMPF
+        mv $TMPF $IPSDASHBOARD_YAML
+        chmod 700 $IPSDASHBOARD_YAML
+        echo "$(date) Fixed missing YAML header in ipsdashboard.yaml"
     fi
 
-    # Regenerate rules from local datasets
+    # Regenerate suricata.yaml template so conf.d/ipsdashboard.yaml is included
+    configctl template reload OPNsense/IDS
     /usr/local/bin/python3 /usr/local/opnsense/scripts/ips-dashboard/cli/categories.py --regenerate
+    /usr/local/opnsense/scripts/suricata/installRules.py
 ) >> /var/log/ipsdashboard.log 2>&1 &

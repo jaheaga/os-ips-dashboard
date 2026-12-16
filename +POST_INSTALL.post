@@ -26,12 +26,18 @@ for old in suricata-dashboard.py suricata-categories.py suricata_reports.py \
     rm -f "$SCRIPTS/$old"
 done
 rm -rf "$SCRIPTS/__pycache__"
+# Migration: remove files from old rules-fix approach
+rm -f /usr/local/etc/suricata/opnsense.rules/custom-categories.rules
+rm -f /usr/local/etc/cron.d/suricata-categories-watchdog
+rm -f /usr/local/etc/suricata/opnsense.rules/.reload-pending
+rm -f /usr/local/etc/suricata/conf.d/unix-command.yaml
 # Background configctl calls — pkg segfaults on some systems when
 # configd-dependent commands run synchronously in post-install
 (
     exec >> /var/log/ipsdashboard-install.log 2>&1
     echo "=== $(date) POST_INSTALL ==="
     sleep 2
+    configctl template reload OPNsense/IDS
     configctl webgui restart
     configctl ipsdashboard start
     # Regenerate rules on upgrade if categories exist
