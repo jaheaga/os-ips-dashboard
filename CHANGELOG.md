@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0 — unreleased (OPNsense 26.7 compatibility)
+## 1.3.0 (2026-12-17) — OPNsense 26.7 compatibility
 
 - **Data moves to `/usr/local/etc/ips-dashboard/`.** OPNsense 26.7.9+ deletes
   every .json/.lst/.txt file in Suricata's `opnsense.rules/` that it didn't
@@ -13,6 +13,10 @@
 - No longer overwrites OPNsense's rule-updater.config or old model versions.
 - The Unbound boot fix only acts when Unbound failed to start (it disabled
   OPNsense's own DNS blocklist module).
+- Fix: allowlist and per-network blocklist rules for plain HTTP never loaded
+  (Suricata 8 rejects `nocase` with `http.host`).
+- abuse.ch URLhaus/ThreatFox need a free Auth-Key (auth.abuse.ch); on OPNsense
+  26.7 enter it in Intrusion Detection > Administration > Download.
 
 ## 1.2.0 (2026-12-16)
 

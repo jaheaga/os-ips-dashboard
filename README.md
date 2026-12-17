@@ -27,10 +27,10 @@ This project started as a collection of shell scripts to automate what I was alr
 
 ```sh
 # Download the latest release
-fetch https://github.com/jaheaga/os-ips-dashboard/releases/latest/download/os-ips-dashboard-devel-1.2.pkg
+fetch https://github.com/jaheaga/os-ips-dashboard/releases/latest/download/os-ips-dashboard-devel-1.3.pkg
 
 # Install
-pkg add os-ips-dashboard-devel-1.2.pkg
+pkg add os-ips-dashboard-devel-1.3.pkg
 
 # Open the dashboard
 # Navigate to Services > IPS Dashboard in the OPNsense menu
