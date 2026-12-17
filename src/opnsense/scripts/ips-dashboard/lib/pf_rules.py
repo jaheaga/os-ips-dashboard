@@ -50,7 +50,6 @@ def ensure_isolation_rules():
     filt = fw.find("Filter")
     if filt is None:
         filt = ET.SubElement(fw, "Filter")
-        filt.set("version", "1.0.4")
     rules_el = filt.find("rules")
     if rules_el is None:
         rules_el = ET.SubElement(filt, "rules")

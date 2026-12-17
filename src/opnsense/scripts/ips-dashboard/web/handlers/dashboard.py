@@ -5,7 +5,7 @@ import subprocess
 import sys
 from datetime import datetime, timedelta
 
-from lib.config import RULES_DIR, count_lines as _count_lines
+from lib.config import RULES_DIR, SURICATA_RULES_DIR, count_lines as _count_lines
 from lib import db
 
 _SCRIPTS_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -54,11 +54,11 @@ def _post_suppress(handler, body):
 
 def list_rules():
     rules = []
-    if not os.path.isdir(RULES_DIR):
+    if not os.path.isdir(SURICATA_RULES_DIR):
         return rules
-    for f in sorted(os.listdir(RULES_DIR)):
+    for f in sorted(os.listdir(SURICATA_RULES_DIR)):
         if f.endswith(".rules"):
-            path = os.path.join(RULES_DIR, f)
+            path = os.path.join(SURICATA_RULES_DIR, f)
             try:
                 count = _count_lines(path)
             except Exception:

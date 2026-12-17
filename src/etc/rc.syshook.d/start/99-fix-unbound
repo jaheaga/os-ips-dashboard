@@ -1,7 +1,13 @@
 #!/bin/sh
-# OPNsense regenerates unbound.conf with a broken python module on every boot.
-# This hook fixes the config and restarts Unbound since it already failed to start.
+# Historically OPNsense's Unbound python DNSBL module crashed Unbound when no
+# blocklists were configured. Only intervene if Unbound actually failed to
+# start: the python module is also what OPNsense's own DNS blocklist uses, so
+# stripping it unconditionally disabled DNSBL (and could start a second unbound).
+if pgrep -qx unbound; then
+    exit 0
+fi
 if grep -q 'python iterator' /var/unbound/unbound.conf 2>/dev/null; then
+    echo "$(date) unbound not running; retrying without python module" >> /var/log/ipsdashboard.log
     sed -i '' 's/module-config: "python iterator"/module-config: "iterator"/' /var/unbound/unbound.conf
     sed -i '' '/^python:/,/python-script/d' /var/unbound/unbound.conf
     /usr/local/sbin/unbound -c /var/unbound/unbound.conf

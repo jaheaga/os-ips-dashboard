@@ -54,7 +54,7 @@ class ProxyController extends ApiControllerBase
     {
         $path = implode('/', $parts);
         if ($path === '' || !preg_match(self::PATH_RE, $path) || strpos($path, '..') !== false) {
-            $this->response->setStatusCode(404, 'Not Found');
+            $this->response->setStatusCode(404);
             return ['status' => 404, 'message' => 'Not Found'];
         }
         return $this->forward('/api/' . $path);
@@ -64,7 +64,7 @@ class ProxyController extends ApiControllerBase
     {
         $secret = @file_get_contents(self::SECRET_FILE);
         if ($secret === false || trim($secret) === '') {
-            $this->response->setStatusCode(503, 'Service Unavailable');
+            $this->response->setStatusCode(503);
             return ['status' => 503, 'message' => 'IPS Dashboard service is not running'];
         }
 
@@ -91,14 +91,12 @@ class ProxyController extends ApiControllerBase
         $raw = curl_exec($ch);
         if ($raw === false) {
             $err = curl_error($ch);
-            curl_close($ch);
             $this->getLogger()->error("ipsdashboard proxy: upstream error for {$path}: {$err}");
-            $this->response->setStatusCode(502, 'Bad Gateway');
+            $this->response->setStatusCode(502);
             return ['status' => 502, 'message' => 'IPS Dashboard service is not responding'];
         }
         $status = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $headerSize = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
-        curl_close($ch);
 
         $respHeaders = substr($raw, 0, $headerSize);
         $content = (string)substr($raw, $headerSize);

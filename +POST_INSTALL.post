@@ -1,11 +1,10 @@
 rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /var/lib/php/tmp/opnsense_acl_cache.json
 mkdir -p /usr/local/etc/suricata/opnsense.rules
+# Since 1.3 plugin data lives in /usr/local/etc/ips-dashboard (OPNsense 26.7.9+ purges
+# foreign files from opnsense.rules/). Move it now, before anything regenerates.
+mkdir -p /usr/local/etc/ips-dashboard
+/usr/local/bin/python3 /usr/local/opnsense/scripts/ips-dashboard/lib/datadir.py
 mkdir -p /var/db/ips-dashboard
-# One-time fix: remove stale Zenarmor/Sensei python module from Unbound config
-if grep -q 'python iterator' /var/unbound/unbound.conf 2>/dev/null; then
-    sed -i '' 's/module-config: "python iterator"/module-config: "iterator"/' /var/unbound/unbound.conf
-    sed -i '' '/^python:/,/python-script/d' /var/unbound/unbound.conf
-fi
 # Stop old daemons via pidfiles, fall back to pkill for first upgrade
 for pidfile in /var/run/ipsdashboard-dashboard.pid /var/run/ipsdashboard-autoisolate.pid; do
     if [ -f "$pidfile" ]; then

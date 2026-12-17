@@ -5,8 +5,7 @@ Controls which alerts may NOT trigger auto-isolation. This is separate from
 Suricata suppression (threshold.config / manual-suppressions.conf), which
 only hides alerts: a suppressed drop rule still drops traffic.
 
-Stored in RULES_DIR/isolation-exemptions.json (installRules.py only purges
-*.rules there, so JSON is safe):
+Stored in DATA_DIR (/usr/local/etc/ips-dashboard)/isolation-exemptions.json:
 
     {
       "sids":    [{"sid": 2034805, "note": "..."}],              # never isolate on this SID, any host
@@ -28,7 +27,7 @@ log = logging.getLogger(__name__)
 EXEMPTIONS_FILE = os.path.join(RULES_DIR, "isolation-exemptions.json")
 LEGACY_SUPPRESS_FILES = (
     "/usr/local/etc/suricata/rules/suppress.rules",
-    os.path.join(RULES_DIR, "suppress.rules"),
+    "/usr/local/etc/suricata/opnsense.rules/suppress.rules",
 )
 _LEGACY_LINE_RE = re.compile(r"^suppress\s+gen_id\s+1\s*,\s*sig_id\s+(\d+)\s*$")
 _MAX_NOTE = 200
