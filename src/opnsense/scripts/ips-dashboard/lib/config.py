@@ -8,7 +8,13 @@ import copy
 import json
 import os
 
-RULES_DIR = "/usr/local/etc/suricata/opnsense.rules"
+from lib.datadir import DATA_DIR, SURICATA_RULES_DIR  # noqa: E402
+
+# Plugin data (configs, datasets, lists). Historically this was Suricata's
+# opnsense.rules/ directory, hence the name; OPNsense 26.7.9+ purges foreign
+# files there, so it now points at DATA_DIR. Use SURICATA_RULES_DIR for the
+# installed *.rules files.
+RULES_DIR = DATA_DIR
 SITE_CONFIG_FILE = os.path.join(RULES_DIR, "site-config.json")
 CATEGORIES_STATE_FILE = os.path.join(RULES_DIR, "categories.json")
 VLAN_POLICIES_FILE = os.path.join(RULES_DIR, "vlan-policies.json")

@@ -26,16 +26,7 @@ from lib.xml_helpers import safe_write_xml
 from lib.pf_rules import ensure_isolation_rules
 from lib.ids_interfaces import default_ids_interfaces
 
-RULESETS = [
-    "emerging-dns.rules",
-    "emerging-exploit.rules",
-    "emerging-malware.rules",
-    "emerging-phishing.rules",
-    "emerging-policy.rules",
-    "emerging-scan.rules",
-    "emerging-sql.rules",
-    "emerging-worm.rules",
-]
+from lib.rulesets import RULESETS, DROP_RULESETS, ALERT_RULESETS, available, installable_rulesets
 
 
 def check_status():
@@ -109,7 +100,6 @@ def setup_ids(force=False):
     ids = opn.find("IDS")
     if ids is None:
         ids = ET.SubElement(opn, "IDS")
-    ids.set("version", "1.1.2")
     ids.set("description", "Intrusion detection")
     ids.set("persisted_at", str(time.time()))
 
@@ -123,7 +113,7 @@ def setup_ids(force=False):
 
     existing_files = {f.findtext("filename") for f in files_el.findall("file")}
     added = 0
-    for name in RULESETS:
+    for name in available(RULESETS, installable_rulesets()):
         if name not in existing_files:
             f = ET.SubElement(files_el, "file")
             f.set("uuid", str(uuid.uuid4()))
@@ -185,17 +175,6 @@ def setup_ids(force=False):
         file_uuid_map = {}
         for f in files_el.findall("file"):
             file_uuid_map[f.findtext("filename", "")] = f.get("uuid", "")
-
-        DROP_RULESETS = [
-            "abuse.ch.feodotracker.rules", "abuse.ch.sslblacklist.rules",
-            "abuse.ch.sslipblacklist.rules", "abuse.ch.threatfox.rules",
-            "abuse.ch.urlhaus.rules",
-            "emerging-malware.rules", "emerging-exploit.rules", "emerging-exploit_kit.rules",
-        ]
-        ALERT_RULESETS = [
-            "emerging-dns.rules", "emerging-phishing.rules", "emerging-policy.rules",
-            "emerging-scan.rules", "emerging-sql.rules", "emerging-worm.rules",
-        ]
 
         drop_uuids = [file_uuid_map[f] for f in DROP_RULESETS if f in file_uuid_map]
         alert_uuids = [file_uuid_map[f] for f in ALERT_RULESETS if f in file_uuid_map]
@@ -309,7 +288,6 @@ def create_quic_rules(interfaces=None):
     filt = fw.find("Filter")
     if filt is None:
         filt = ET.SubElement(fw, "Filter")
-        filt.set("version", "1.0.4")
         filt.set("description", "Firewall rules (new)")
 
     import time as _t
@@ -393,7 +371,7 @@ def remove_quic_rules():
     return {"ok": True, "msg": f"Removed {len(to_remove)} QUIC block rules", "removed": len(to_remove)}
 
 
-SITE_CONFIG = "/usr/local/etc/suricata/opnsense.rules/site-config.json"
+SITE_CONFIG = "/usr/local/etc/ips-dashboard/site-config.json"
 
 
 def get_quic_mode():

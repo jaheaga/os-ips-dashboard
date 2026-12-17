@@ -53,7 +53,9 @@ jobs:
           pkg install -y git
         run: |
           set -e
-          cd /usr && git clone --depth 1 https://github.com/opnsense/plugins.git
+          # Pinned for reproducible builds; the package is ABI-neutral
+          # (PLUGIN_NO_ABI) so one build serves OPNsense 26.1 and 26.7.
+          cd /usr && git clone --depth 1 -b stable/26.7 https://github.com/opnsense/plugins.git
           mkdir -p plugins/security/ips-dashboard
           cp -r "$GITHUB_WORKSPACE"/* "$GITHUB_WORKSPACE"/.* plugins/security/ips-dashboard/ 2>/dev/null || true
           cd plugins
@@ -70,8 +72,44 @@ jobs:
         name: os-ips-dashboard-package
         path: '*.pkg'
 
+  install-smoke:
+    # OPNsense 26.1 = FreeBSD 14.x, 26.7 = FreeBSD 15.1: the package must be
+    # accepted by pkg on both (ABI check). Scripts/deps are skipped (-I -M):
+    # this is plain FreeBSD, not OPNsense.
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        release: ["14.3", "15.1"]
+    name: pkg add on FreeBSD ${{ matrix.release }}
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: os-ips-dashboard-package
+    - name: Install on FreeBSD ${{ matrix.release }}
+      uses: vmactions/freebsd-vm@v1
+      with:
+        release: ${{ matrix.release }}
+        usesh: true
+        run: |
+          set -e
+          ls -l "$GITHUB_WORKSPACE"/*.pkg
+          pkg -v
+          ASSUME_ALWAYS_YES=yes pkg add -M -I "$GITHUB_WORKSPACE"/*.pkg
+          pkg info -l os-ips-dashboard-devel | head -5
+          test -f /usr/local/opnsense/scripts/ips-dashboard/lib/datadir.py
+
+  release:
+    needs: install-smoke
+    permissions:
+      contents: write
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: os-ips-dashboard-package
     - name: Create Release
-      if: startsWith(github.ref, 'refs/tags/v')
       uses: softprops/action-gh-release@v2
       with:
         files: '*.pkg'

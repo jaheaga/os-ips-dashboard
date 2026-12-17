@@ -9,8 +9,10 @@ LOG=/var/log/ipsdashboard.log
 DASHBOARD_PID=/var/run/ipsdashboard-dashboard.pid
 AUTOISOLATE_PID=/var/run/ipsdashboard-autoisolate.pid
 
-DATA_DIR=/usr/local/etc/suricata/opnsense.rules
+DATA_DIR=/usr/local/etc/ips-dashboard
 mkdir -p $DATA_DIR
+# Move pre-1.3 data out of opnsense.rules/ (OPNsense 26.7.9+ purges it there)
+$PYTHON $SCRIPT_DIR/lib/datadir.py
 
 # Copy default category-sources.json if not present
 if [ ! -f $DATA_DIR/category-sources.json ]; then

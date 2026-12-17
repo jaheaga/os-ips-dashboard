@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.0 — unreleased (OPNsense 26.7 compatibility)
+
+- **Data moves to `/usr/local/etc/ips-dashboard/`.** OPNsense 26.7.9+ deletes
+  every .json/.lst/.txt file in Suricata's `opnsense.rules/` that it didn't
+  install — all of the plugin's settings and domain lists. Data is migrated
+  automatically on install, service start and boot. Install 1.3.0 before
+  upgrading to OPNsense 26.7.
+- Package installs on both OPNsense 26.1 (FreeBSD 14) and 26.7 (FreeBSD 15).
+- Setup enables only rulesets your OPNsense offers; Settings warns when
+  abuse.ch feeds are unavailable (26.7 needs an abuse.ch token).
+- No longer overwrites OPNsense's rule-updater.config or old model versions.
+- The Unbound boot fix only acts when Unbound failed to start (it disabled
+  OPNsense's own DNS blocklist module).
+
 ## 1.2.0 (2026-12-16)
 
 ### Fixes

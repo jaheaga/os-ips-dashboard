@@ -303,7 +303,7 @@ def generate_rules(state):
                     continue
                 lines.append(f'pass tls {subnet} any -> any any (msg:"PASS allowlist: {safe_d}"; tls.sni; content:"{safe_d}"; endswith; nocase; sid:{allow_sid}; rev:1;)')
                 allow_sid += 1
-                lines.append(f'pass http {subnet} any -> any any (msg:"PASS allowlist: {safe_d}"; http.host; content:"{safe_d}"; endswith; nocase; sid:{allow_sid}; rev:1;)')
+                lines.append(f'pass http {subnet} any -> any any (msg:"PASS allowlist: {safe_d}"; http.host; content:"{safe_d}"; endswith; sid:{allow_sid}; rev:1;)')
                 allow_sid += 1
                 lines.append(f'pass quic {subnet} any -> any any (msg:"PASS allowlist: {safe_d}"; quic.sni; content:"{safe_d}"; endswith; nocase; sid:{allow_sid}; rev:1;)')
                 allow_sid += 1
@@ -319,7 +319,7 @@ def generate_rules(state):
                 continue
             lines.append(f'pass tls any any -> any any (msg:"PASS global: {safe_d}"; tls.sni; content:"{safe_d}"; endswith; nocase; sid:{allow_sid}; rev:1;)')
             allow_sid += 1
-            lines.append(f'pass http any any -> any any (msg:"PASS global: {safe_d}"; http.host; content:"{safe_d}"; endswith; nocase; sid:{allow_sid}; rev:1;)')
+            lines.append(f'pass http any any -> any any (msg:"PASS global: {safe_d}"; http.host; content:"{safe_d}"; endswith; sid:{allow_sid}; rev:1;)')
             allow_sid += 1
             lines.append(f'pass quic any any -> any any (msg:"PASS global: {safe_d}"; quic.sni; content:"{safe_d}"; endswith; nocase; sid:{allow_sid}; rev:1;)')
             allow_sid += 1
@@ -397,7 +397,7 @@ def generate_rules(state):
                     continue
                 lines.append(f'drop tls {subnet} any -> any any (msg:"BLOCK custom: {safe_d}"; tls.sni; content:"{safe_d}"; endswith; nocase; sid:{bl_sid}; rev:1;)')
                 bl_sid += 1
-                lines.append(f'drop http {subnet} any -> any any (msg:"BLOCK custom: {safe_d}"; http.host; content:"{safe_d}"; endswith; nocase; sid:{bl_sid}; rev:1;)')
+                lines.append(f'drop http {subnet} any -> any any (msg:"BLOCK custom: {safe_d}"; http.host; content:"{safe_d}"; endswith; sid:{bl_sid}; rev:1;)')
                 bl_sid += 1
                 lines.append(f'drop quic {subnet} any -> any any (msg:"BLOCK custom: {safe_d}"; quic.sni; content:"{safe_d}"; endswith; nocase; sid:{bl_sid}; rev:1;)')
                 bl_sid += 1

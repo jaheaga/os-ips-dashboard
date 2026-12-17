@@ -5,6 +5,9 @@
 
 (
     mkdir -p /usr/local/etc/suricata/conf.d
+    # Move pre-1.3 data out of opnsense.rules/ before anything runs installRules.py
+    # (OPNsense 26.7.9+ deletes foreign .json/.lst/.txt files there).
+    /usr/local/bin/python3 /usr/local/opnsense/scripts/ips-dashboard/lib/datadir.py
 
     # Ensure ipsdashboard.yaml has valid YAML header
     IPSDASHBOARD_YAML=/usr/local/etc/suricata/conf.d/ipsdashboard.yaml

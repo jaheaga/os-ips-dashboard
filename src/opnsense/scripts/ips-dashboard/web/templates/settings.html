@@ -234,6 +234,7 @@ body { font-family: var(--font-body); background: var(--bg); color: var(--text);
                     <div class="ids-status-meta" id="idsStatusMeta">--</div>
                 </div>
             </div>
+            <div id="idsAbuseWarn" style="display:none;margin:4px 0 10px;padding:8px 12px;border-radius:6px;background:var(--amber-bg);color:var(--amber-text);font-size:12px"></div>
             <div class="ids-details">
                 <span class="ids-details-toggle" onclick="toggleIdsDetails()"><span id="idsDetailsArrow">&#9654;</span> Configuration Details</span>
                 <div class="ids-details-content" id="idsDetailsContent">
@@ -625,6 +626,14 @@ function showIdsConfigured(status) {
     let label = document.getElementById('idsStatusLabel');
     let meta = document.getElementById('idsStatusMeta');
     let actions = document.getElementById('idsActions');
+    let warn = document.getElementById('idsAbuseWarn');
+    let missing = status.missing_abuse_ch || [];
+    if (missing.length) {
+        warn.style.display = 'block';
+        warn.innerHTML = 'Threat feeds enabled but not downloaded: <b>' + esc(missing.join(', ')) + '</b>. abuse.ch now requires a free Auth-Key for these feeds: get one at auth.abuse.ch and enter it in Services &gt; Intrusion Detection &gt; Administration &gt; Download.';
+    } else {
+        warn.style.display = 'none';
+    }
 
     if (status.running) {
         card.classList.add('configured');

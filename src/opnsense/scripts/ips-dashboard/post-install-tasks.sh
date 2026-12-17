@@ -5,6 +5,7 @@
 # (seen on upgrades: regenerate never ran, rules missing from opnsense.rules).
 SCRIPTS=/usr/local/opnsense/scripts/ips-dashboard
 DB=/var/db/ips-dashboard/events.db
+DATA_DIR=/usr/local/etc/ips-dashboard
 RULES_DIR=/usr/local/etc/suricata/opnsense.rules
 
 echo "=== $(date) post-install tasks start ==="
@@ -23,7 +24,7 @@ run() { echo "--- $*"; "$@" 2>&1; echo "    (exit $?)"; }
 run configctl template reload OPNsense/IDS
 run configctl webgui restart
 run configctl ipsdashboard start
-if [ -f $RULES_DIR/categories.json ]; then
+if [ -f $DATA_DIR/categories.json ]; then
     run configctl ipsdashboard regenerate
     # Make sure the rules file reached opnsense.rules even if configd dropped the call
     [ -f $RULES_DIR/custom-categories.rules ] || run /usr/local/bin/python3 $SCRIPTS/cli/categories.py --regenerate
