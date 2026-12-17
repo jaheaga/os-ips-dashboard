@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1 (2026-12-17)
+
+- Packaging fix: keep the package name `os-ips-dashboard-devel`. The 1.3.0
+  package was built as `os-ips-dashboard` and conflicts with existing
+  installs; use 1.3.1 instead.
+
 ## 1.3.0 (2026-12-17) — OPNsense 26.7 compatibility
 
 - **Data moves to `/usr/local/etc/ips-dashboard/`.** OPNsense 26.7.9+ deletes
