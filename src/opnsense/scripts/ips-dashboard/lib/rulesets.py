@@ -34,16 +34,26 @@ ALERT_RULESETS = [
 ]
 
 
+LIST_SCRIPT = "/usr/local/opnsense/scripts/suricata/listInstallableRulesets.py"
+
+
 def installable_rulesets():
-    """Set of ruleset filenames this OPNsense can download, or None if unknown."""
-    try:
-        out = subprocess.run(["configctl", "ids", "list.installablerulesets"],
-                             capture_output=True, text=True, timeout=60).stdout
-        data = json.loads(out)
-        items = data.get("items", {})
-        return set(items.keys()) if items else None
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return None
+    """Set of ruleset filenames this OPNsense can download, or None if unknown.
+
+    Runs OPNsense's own script directly: on 26.7 `configctl ids
+    list.installablerulesets` answers "Action not allowed or missing" even for
+    root, while the script itself works.
+    """
+    for cmd in (["/usr/local/bin/python3", LIST_SCRIPT],
+                ["configctl", "ids", "list.installablerulesets"]):
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True, timeout=60).stdout
+            items = json.loads(out).get("items", {})
+            if items:
+                return set(items.keys())
+        except (OSError, subprocess.SubprocessError, ValueError, AttributeError):
+            continue
+    return None
 
 
 def available(names, installable=None):
@@ -55,7 +65,26 @@ def available(names, installable=None):
     return [n for n in names if n in installable]
 
 
+STAGING_DIR = "/usr/local/etc/suricata/rules"
+
+
 def missing_abuse_ch(installable=None):
-    """abuse.ch rulesets we'd like that this firewall doesn't offer (e.g. token required)."""
+    """abuse.ch drop feeds that are offered here but have no downloaded rules.
+
+    abuse.ch retired the anonymous URLhaus/ThreatFox downloads; on current
+    OPNsense they need an abuse.ch Auth-Key (IDS > Administration > Download).
+    Without it the download fails and the feed silently provides nothing.
+    """
+    import os
     wanted = [n for n in DROP_RULESETS if n.startswith("abuse.ch.")]
-    return [n for n in wanted if n not in available(wanted, installable)]
+    offered = available(wanted, installable)
+    missing = []
+    for name in offered:
+        path = os.path.join(STAGING_DIR, name)
+        try:
+            empty = os.path.getsize(path) == 0
+        except OSError:
+            empty = True
+        if empty:
+            missing.append(name)
+    return missing

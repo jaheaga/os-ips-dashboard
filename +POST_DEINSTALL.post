@@ -75,7 +75,6 @@ rm -f /usr/local/etc/lighttpd_webgui/conf.d/ipsdashboard-proxy.conf /var/db/ips-
 # Restart webgui to remove proxy config
 if [ -f /var/run/lighttpd-webgui.pid ]; then configctl webgui restart; fi
 
-# Python bytecode caches are not package files; remove them so the scripts
-# directory doesn't linger after uninstall (data in /var/db is kept).
+# Python bytecode caches are not package files; remove them so pkg can remove
+# the scripts directory (data in /usr/local/etc/ips-dashboard and /var/db is kept).
 find /usr/local/opnsense/scripts/ips-dashboard -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null
-find /usr/local/opnsense/scripts/ips-dashboard -type d -empty -delete 2>/dev/null

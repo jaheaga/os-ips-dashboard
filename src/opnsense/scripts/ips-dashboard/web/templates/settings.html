@@ -630,7 +630,7 @@ function showIdsConfigured(status) {
     let missing = status.missing_abuse_ch || [];
     if (missing.length) {
         warn.style.display = 'block';
-        warn.innerHTML = 'Threat feeds not available on this OPNsense: <b>' + esc(missing.join(', ')) + '</b>. Newer OPNsense versions need an abuse.ch API token (Services &gt; Intrusion Detection &gt; Administration &gt; Download) for these feeds.';
+        warn.innerHTML = 'Threat feeds enabled but not downloaded: <b>' + esc(missing.join(', ')) + '</b>. abuse.ch now requires a free Auth-Key for these feeds: get one at auth.abuse.ch and enter it in Services &gt; Intrusion Detection &gt; Administration &gt; Download.';
     } else {
         warn.style.display = 'none';
     }
